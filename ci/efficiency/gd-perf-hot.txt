@@ -1,0 +1,47 @@
+# Runtime scripts checked by gs-ci scripts/check-gd-perf.py (tools/gd_perf_lint.py).
+# One fnmatch glob per line over tracked paths. Baseline: ci/efficiency/gd-perf.tsv (shrink only).
+addons/gs_menu/core/gs_menu_bindings.gd
+addons/gs_menu/core/gs_menu_cfg.gd
+addons/gs_menu/core/gs_menu_config.gd
+addons/gs_menu/core/gs_menu_game_spec.gd
+addons/gs_menu/core/gs_menu_graphics_presets.gd
+addons/gs_menu/core/gs_menu_kit.gd
+addons/gs_menu/core/gs_menu_page.gd
+addons/gs_menu/core/gs_menu_palette.gd
+addons/gs_menu/core/gs_menu_row.gd
+addons/gs_menu/core/gs_menu_section.gd
+addons/gs_menu/core/gs_menu_themes.gd
+addons/gs_menu/gs_menu_api.gd
+addons/gs_menu/gs_menu_plugin.gd
+addons/gs_menu/runtime/gs_menu.gd
+addons/gs_menu/runtime/gs_menu_applier.gd
+addons/gs_menu/runtime/gs_menu_game_settings.gd
+addons/gs_menu/runtime/gs_menu_huds.gd
+addons/gs_menu/runtime/gs_menu_loadout.gd
+addons/gs_menu/runtime/gs_menu_maps.gd
+addons/gs_menu/runtime/gs_menu_rules.gd
+addons/gs_menu/runtime/gs_menu_settings.gd
+addons/gs_menu/runtime/gs_menu_teams.gd
+addons/gs_menu/runtime/gs_menu_toast.gd
+addons/gs_menu/stock/gs_menu_stock.gd
+addons/gs_menu/ui/gs_menu_frame_clock.gd
+addons/gs_menu/ui/gs_menu_help.gd
+addons/gs_menu/ui/gs_menu_key_button.gd
+addons/gs_menu/ui/gs_menu_loadout_detail.gd
+addons/gs_menu/ui/gs_menu_loadout_offer.gd
+addons/gs_menu/ui/gs_menu_loadout_saved.gd
+addons/gs_menu/ui/gs_menu_loadout_screen.gd
+addons/gs_menu/ui/gs_menu_net_stat.gd
+addons/gs_menu/ui/gs_menu_net_stat_painter.gd
+addons/gs_menu/ui/gs_menu_picker.gd
+addons/gs_menu/ui/gs_menu_scoreboard.gd
+addons/gs_menu/ui/gs_menu_scoreboard_frame.gd
+addons/gs_menu/ui/gs_menu_screen.gd
+addons/gs_menu/ui/gs_menu_stat_bar.gd
+addons/gs_menu/ui/gs_menu_stats.gd
+addons/gs_menu/ui/gs_menu_stats_panel.gd
+addons/gs_menu/ui/gs_menu_switch.gd
+addons/gs_menu/ui/gs_menu_team_screen.gd
+
+# Run once or per event (specs, validation, parsing, serialization), not per frame:
+cold+: ^(from_.*|to_.*|describe.*|specs|cvar_specs|set_cvar|follow_cvars|validate.*|parse_.*|_parse_.*|serialize.*|deserialize.*|save.*|_save.*|open.*|close.*|start.*|stop.*|connect.*|disconnect.*)$

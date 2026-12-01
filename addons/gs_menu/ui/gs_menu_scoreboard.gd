@@ -33,7 +33,7 @@ const ROW_PAD := 8
 const MAX_HEIGHT_FRACTION := 0.8
 
 ## Narrowest a flowed column may be, in pixels, before [member flow_columns] stops adding columns.
-const FLOW_COLUMN_WIDTH := GSMenuScoreboardFlow.COLUMN_WIDTH
+const FLOW_COLUMN_WIDTH := 460.0
 
 var kit: GSMenuKit = null
 
@@ -563,7 +563,7 @@ func _team_block(team: Dictionary, members: Array) -> Control:
 ## Flows tall lists into side-by-side columns (see [GSMenuScoreboardFlow]); nothing to measure outside the tree.
 func _flow_lists(across: int) -> void:
 	if is_inside_tree():
-		_flow.flow(_lists, across, flow_columns, get_viewport_rect().size, _head.get_combined_minimum_size().y, _column_titles)
+		_flow.flow(_lists, across, flow_columns, get_viewport_rect().size, _head.get_combined_minimum_size().y, _column_titles, MAX_HEIGHT_FRACTION, FLOW_COLUMN_WIDTH)
 
 
 func _column_titles() -> Control:

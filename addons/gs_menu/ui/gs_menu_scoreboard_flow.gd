@@ -3,8 +3,6 @@ extends RefCounted
 
 ## A scoreboard's long lists flowed into side-by-side columns, and the "12 players, 52 bots" count line. Helpers of [GSMenuScoreboard].
 
-## Narrowest a flowed column may be, in pixels.
-const COLUMN_WIDTH := 460.0
 
 var _kit: GSMenuKit = null
 
@@ -13,13 +11,13 @@ func _init(kit: GSMenuKit) -> void:
 	_kit = kit
 
 
-## Splits every list taller than the panel allows into at most [param limit] columns (`0` as many as fit), each with its own titles from [param titles], filled top to bottom. [param across] is how many lists share the width, [param head_height] what the header takes.
-func flow(lists: Array[VBoxContainer], across: int, limit: int, view: Vector2, head_height: float, titles: Callable) -> void:
+## Splits every list taller than the panel allows into at most [param limit] columns (`0` as many as fit), each with its own titles from [param titles], filled top to bottom. [param across] is how many lists share the width, [param head_height] what the header takes, [param max_fraction] the most of the view height the panel takes, [param column_width] the narrowest a column may be.
+func flow(lists: Array[VBoxContainer], across: int, limit: int, view: Vector2, head_height: float, titles: Callable, max_fraction: float, column_width: float) -> void:
 	if limit == 1:
 		return
-	var room := view.y * GSMenuScoreboard.MAX_HEIGHT_FRACTION - 40.0 - 12.0 - head_height - 90.0
+	var room := view.y * max_fraction - 40.0 - 12.0 - head_height - 90.0
 	var width := (clampf(view.x - 80.0, 360.0, 1080.0) - 52.0) / float(maxi(across, 1))
-	var fit_wide := maxi(1, int(width / COLUMN_WIDTH))
+	var fit_wide := maxi(1, int(width / column_width))
 	var wide := fit_wide if limit <= 0 else mini(limit, fit_wide)
 	if wide < 2:
 		return

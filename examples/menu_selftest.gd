@@ -2,8 +2,8 @@ extends "res://examples/menu_selftest_keys.gd"
 
 ## Exercises gs-menu with no game: the data model, stock settings and what applies them, the bindings table, the screens, the facade's keys, and what a server may do.
 ## CHECKS is the guard the section counter cannot be: a script error aborts that test, not the run, and only the total notices checks that never ran.
-const SECTIONS := 36
-const CHECKS := 579
+const SECTIONS := 37
+const CHECKS := 584
 
 
 func _ready() -> void:
@@ -48,6 +48,7 @@ func _run() -> void:
 	_test_moved_defaults()
 	await load("res://examples/wheel_checks.gd").run(self)
 	await load("res://examples/scoreboard_scroll_checks.gd").run(self)
+	await load("res://examples/scoreboard_flow_checks.gd").run(self)
 	await load("res://examples/team_screen_scroll_checks.gd").run(self)
 	await load("res://examples/stats_checks.gd").run(self)
 	await load("res://examples/graphics_checks.gd").run(self)

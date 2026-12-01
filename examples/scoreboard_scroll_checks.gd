@@ -14,6 +14,8 @@ static func run(host: Node) -> void:
 	var rows: Array = []
 	for i in range(15):
 		rows.append({"name": "P%d" % i, "score": i, "seconds": 60, "ping": 30})
+	# One column: the flow would otherwise take these rows across the width and leave nothing to scroll.
+	board.flow_columns = 1
 	board.source = func() -> Dictionary: return {"server": {"name": "S"}, "players": rows}
 	board.open()
 	for i in 3:

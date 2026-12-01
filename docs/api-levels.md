@@ -44,3 +44,4 @@ What each `GSMenuApi.LEVEL` added; the rule for bumping is on `GSAddonApi`.
 22 GSMenuGameSpec and GSMenuGameSettings: a game declares its settings menu (names, field of view, ambient and Comfort rows, left-out stock keys, key table, help text) as data.
 23 The Gamespice stock theme; GSMenuPalette.glow and flame(); GSMenuKit.focus_ring() and flame_strip(); GSMenuThemes.platform_default() and PLATFORM_SETTING (the project setting gs_menu/theme/platform_default, which GSMenuConfig.make_themes puts first).
 24 GSMenuScoreboard.reuse_rows (default on): a redraw refills the stock rows already drawn instead of building them again; off is the older build-every-row path.
+25 GSMenuScoreboard.flow_columns and FLOW_COLUMN_WIDTH: a list too tall for the panel flows into side-by-side columns before it scrolls; the header counts players and bots from the rows ("bot": true).

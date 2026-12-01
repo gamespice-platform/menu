@@ -32,7 +32,13 @@ const ROW_PAD := 8
 ## The most of the view's height the panel takes; past it the rows scroll.
 const MAX_HEIGHT_FRACTION := 0.8
 
+## Narrowest a flowed column may be, in pixels, before [member flow_columns] stops adding columns.
+const FLOW_COLUMN_WIDTH := 460.0
+
 var kit: GSMenuKit = null
+
+## Columns a list too tall for the panel flows into, side by side, before it scrolls: the most columns, `0` as many as the width has room for ([constant FLOW_COLUMN_WIDTH] each), `1` never flows.
+var flow_columns: int = 0
 
 var columns: Array[Dictionary] = default_columns()
 
@@ -108,6 +114,7 @@ var _placed: Array[bool] = []
 var _blocks: Array[Control] = []
 var _members: Array = []
 var _names := PackedStringArray()
+var _lists: Array[VBoxContainer] = []
 
 
 ## Avatar, name, score, time connected and ping. What every game starts from.
@@ -409,6 +416,7 @@ func redraw() -> void:
 
 
 func _redraw_body(snap: Dictionary) -> void:
+	_lists.clear()
 
 	var header: Control = build_header.call(kit, snap) if build_header.is_valid() else _header(snap)
 	GSMenuKit.clear(_head)
@@ -419,6 +427,7 @@ func _redraw_body(snap: Dictionary) -> void:
 	var team_list := teams(snap)
 	if team_list.is_empty() or group_by == &"":
 		_body.add_child(_team_block({}, all))
+		_flow_lists(1)
 		return
 
 	_placed.clear()
@@ -446,6 +455,7 @@ func _redraw_body(snap: Dictionary) -> void:
 		for b in _blocks:
 			_body.add_child(b)
 	_blocks.clear()
+	_flow_lists(2 if side_by_side and _lists.size() == 2 else 1)
 
 	_names.clear()
 	for i in range(all.size()):
@@ -496,10 +506,9 @@ func _header(snap: Dictionary) -> Control:
 	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	title.clip_text = true
 	line.add_child(title)
-	if server.has("players"):
-		var count := "%d / %d" % [int(server.get("players", 0)), int(server.get("max", 0))] if int(server.get("max", 0)) > 0 \
-			else str(int(server.get("players", 0)))
-		line.add_child(kit.label(count + (" player" if count == "1" else " players"), kit.size_small, p.muted))
+	var counts := _count_text(snap, server)
+	if counts != "":
+		line.add_child(kit.label(counts, kit.size_small, p.muted))
 	col.add_child(line)
 
 	var facts := PackedStringArray()
@@ -539,6 +548,7 @@ func _team_block(team: Dictionary, members: Array) -> Control:
 	list.add_theme_constant_override(&"separation", 0)
 	card.add_child(list)
 	block.add_child(card)
+	_lists.append(list)
 	if members.is_empty():
 		list.add_child(kit.paragraph("Nobody yet.", kit.size_small, kit.palette.dim))
 	for r in members:
@@ -546,6 +556,62 @@ func _team_block(team: Dictionary, members: Array) -> Control:
 		if drawn != null:
 			list.add_child(drawn)
 	return block
+
+
+## Splits every list that is taller than the panel allows into [member flow_columns] side-by-side columns, each with its own titles, filled top to bottom; what still does not fit scrolls.
+## [param across] is how many lists share the width.
+func _flow_lists(across: int) -> void:
+	if flow_columns == 1 or not is_inside_tree():
+		return
+	var view := get_viewport_rect().size
+	var room := view.y * MAX_HEIGHT_FRACTION - 40.0 - 12.0 - _head.get_combined_minimum_size().y - 90.0
+	var width := (clampf(view.x - 80.0, 360.0, 1080.0) - 52.0) / float(maxi(across, 1))
+	var fit_wide := maxi(1, int(width / FLOW_COLUMN_WIDTH))
+	var wide := fit_wide if flow_columns <= 0 else mini(flow_columns, fit_wide)
+	if wide < 2:
+		return
+	for list in _lists:
+		var rows := list.get_children()
+		if rows.size() < 2:
+			continue
+		var each := list.get_combined_minimum_size().y / float(rows.size())
+		var per_column := maxi(1, int(room / maxf(each, 1.0)))
+		if rows.size() <= per_column:
+			continue
+		var columns := mini(wide, ceili(float(rows.size()) / float(per_column)))
+		var card := list.get_parent()
+		var block := card.get_parent()
+		var flow := HBoxContainer.new()
+		flow.name = "Flow"
+		flow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		flow.add_theme_constant_override(&"separation", 14)
+		var size_each := ceili(float(rows.size()) / float(columns))
+		for c in range(columns):
+			var part := VBoxContainer.new()
+			part.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			part.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			part.add_theme_constant_override(&"separation", 4)
+			part.add_child(_column_titles())
+			var part_card := kit.card()
+			part_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			var part_list := VBoxContainer.new()
+			part_list.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			part_list.add_theme_constant_override(&"separation", 0)
+			part_card.add_child(part_list)
+			part.add_child(part_card)
+			flow.add_child(part)
+			for i in range(c * size_each, mini((c + 1) * size_each, rows.size())):
+				list.remove_child(rows[i])
+				part_list.add_child(rows[i])
+		var at := card.get_index()
+		# The one set of titles over the single list goes: each column has its own.
+		var titles := block.get_child(at - 1)
+		block.remove_child(titles)
+		titles.queue_free()
+		block.remove_child(card)
+		card.queue_free()
+		block.add_child(flow)
+		block.move_child(flow, at - 1)
 
 
 func _team_header(team: Dictionary, members: Array) -> Control:
@@ -567,6 +633,28 @@ func _team_header(team: Dictionary, members: Array) -> Control:
 	if team.has("score"):
 		line.add_child(kit.label(str(team["score"]), kit.size_title - 4, p.text, true))
 	return line
+
+
+## "12 players, 52 bots" from the rows when they say which are bots (a `"bot": true` field), else the server's own count.
+## The rows win: a server's count is of humans, and a board of 64 rows headed "1 player" reads as a fault.
+func _count_text(snap: Dictionary, server: Dictionary) -> String:
+	var listed: Variant = snap.get("players", [])
+	var bots := 0
+	var total := 0
+	if listed is Array:
+		for r in (listed as Array):
+			if r is Dictionary:
+				total += 1
+				if bool((r as Dictionary).get("bot", false)):
+					bots += 1
+	var humans := total - bots if total > 0 else int(server.get("players", 0))
+	if total == 0 and not server.has("players"):
+		return ""
+	var text := "%d / %d" % [humans, int(server.get("max", 0))] if int(server.get("max", 0)) > 0 else str(humans)
+	text += " player" if text == "1" else " players"
+	if bots > 0:
+		text += ", %d bot%s" % [bots, "" if bots == 1 else "s"]
+	return text
 
 
 func _column_titles() -> Control:

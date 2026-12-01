@@ -56,9 +56,9 @@ func flow(lists: Array[VBoxContainer], across: int, limit: int, view: Vector2, h
 				part_list.add_child(rows[i])
 		var at := card.get_index()
 		# The one set of titles over the single list goes: each column has its own.
-		var titles := block.get_child(at - 1)
-		block.remove_child(titles)
-		titles.queue_free()
+		var old_titles := block.get_child(at - 1)
+		block.remove_child(old_titles)
+		old_titles.queue_free()
 		block.remove_child(card)
 		card.queue_free()
 		block.add_child(flow)

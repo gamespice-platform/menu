@@ -506,7 +506,7 @@ func _header(snap: Dictionary) -> Control:
 	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	title.clip_text = true
 	line.add_child(title)
-	var counts := _count_text(snap, server)
+	var counts := _build_count_text(snap, server)
 	if counts != "":
 		line.add_child(kit.label(counts, kit.size_small, p.muted))
 	col.add_child(line)
@@ -637,12 +637,12 @@ func _team_header(team: Dictionary, members: Array) -> Control:
 
 ## "12 players, 52 bots" from the rows when they say which are bots (a `"bot": true` field), else the server's own count.
 ## The rows win: a server's count is of humans, and a board of 64 rows headed "1 player" reads as a fault.
-func _count_text(snap: Dictionary, server: Dictionary) -> String:
-	var listed: Variant = snap.get("players", [])
+func _build_count_text(snap: Dictionary, server: Dictionary) -> String:  # perf-lint: allow untyped_array wire snapshots are plain dictionaries
+	var listed: Variant = snap.get("players")
 	var bots := 0
 	var total := 0
 	if listed is Array:
-		for r in (listed as Array):
+		for r: Variant in listed:
 			if r is Dictionary:
 				total += 1
 				if bool((r as Dictionary).get("bot", false)):

@@ -3,8 +3,6 @@ extends RefCounted
 
 ## A scoreboard's long lists flowed into side-by-side columns, and the "12 players, 52 bots" count line. Helpers of [GSMenuScoreboard].
 
-## The most of the view's height the panel takes.
-const MAX_HEIGHT_FRACTION := 0.8
 ## Narrowest a flowed column may be, in pixels.
 const COLUMN_WIDTH := 460.0
 
@@ -19,7 +17,7 @@ func _init(kit: GSMenuKit) -> void:
 func flow(lists: Array[VBoxContainer], across: int, limit: int, view: Vector2, head_height: float, titles: Callable) -> void:
 	if limit == 1:
 		return
-	var room := view.y * MAX_HEIGHT_FRACTION - 40.0 - 12.0 - head_height - 90.0
+	var room := view.y * GSMenuScoreboard.MAX_HEIGHT_FRACTION - 40.0 - 12.0 - head_height - 90.0
 	var width := (clampf(view.x - 80.0, 360.0, 1080.0) - 52.0) / float(maxi(across, 1))
 	var fit_wide := maxi(1, int(width / COLUMN_WIDTH))
 	var wide := fit_wide if limit <= 0 else mini(limit, fit_wide)

@@ -30,7 +30,7 @@ const KIND_CUSTOM := &"custom"
 const ROW_PAD := 8
 
 ## The most of the view's height the panel takes; past it the rows scroll.
-const MAX_HEIGHT_FRACTION := GSMenuScoreboardFlow.MAX_HEIGHT_FRACTION
+const MAX_HEIGHT_FRACTION := 0.8
 
 ## Narrowest a flowed column may be, in pixels, before [member flow_columns] stops adding columns.
 const FLOW_COLUMN_WIDTH := GSMenuScoreboardFlow.COLUMN_WIDTH

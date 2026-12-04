@@ -55,6 +55,11 @@ var decorate: Callable = Callable()
 ## sessions. Given a copy, so the feed's own is never changed.
 var prepare: Callable = Callable()
 
+## Gives [member prepare] a copy of the snapshot's top level only (its rows and teams are the feed's own, shared): the deep copy
+## of every row each redraw is what grows with the roster. Right when prepare replaces keys (`snap["players"] = rows`) and
+## never edits a row or team in place; off (the default) copies deeply.
+var prepare_shallow: bool = false
+
 ## The row field rows are grouped into teams by. Empty draws one list.
 var group_by: StringName = &"team"
 
@@ -350,7 +355,7 @@ func _pull() -> void:
 func drawn_snapshot() -> Dictionary:
 	if not prepare.is_valid():
 		return snapshot
-	var copy := snapshot.duplicate(true)
+	var copy := snapshot.duplicate(not prepare_shallow)
 	prepare.call(copy)
 	return copy
 

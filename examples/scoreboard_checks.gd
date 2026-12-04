@@ -114,6 +114,18 @@ static func _custom(host: Selftest, board: GSMenuScoreboard, link: FakeLink) -> 
 		and (board.snapshot.get("teams", []) as Array).size() == 2,
 		"the client can rewrite what is drawn without touching what the server sent")
 	board.close()
+	board.prepare_shallow = true
+	var seen_rows: Array = []
+	board.prepare = func(snap: Dictionary) -> void:
+		snap["mark"] = true
+		snap["players"] = (snap["players"] as Array).slice(0, 1)
+		seen_rows.append(snap)
+	var kept_rows: Array = board.snapshot.get("players", [])
+	var drawn := board.drawn_snapshot()
+	host._check(not seen_rows.is_empty() and (board.snapshot.get("players", []) as Array) == kept_rows and (drawn["players"] as Array).size() == 1
+		and kept_rows.size() > 1 and not board.snapshot.has("mark") and (drawn["players"] as Array)[0] == kept_rows[0],
+		"prepare_shallow: prepare replaces top-level keys of a copy and the feed's snapshot and rows stay as they were")
+	board.prepare_shallow = false
 	board.prepare = Callable()
 
 	board.source = func() -> Dictionary:

@@ -3,7 +3,7 @@ extends "res://examples/menu_selftest_keys.gd"
 ## Exercises gs-menu with no game: the data model, stock settings and what applies them, the bindings table, the screens, the facade's keys, and what a server may do.
 ## CHECKS is the guard the section counter cannot be: a script error aborts that test, not the run, and only the total notices checks that never ran.
 const SECTIONS := 37
-const CHECKS := 585
+const CHECKS := 587
 
 
 func _ready() -> void:
@@ -838,6 +838,9 @@ func _test_modes_rebind(node: GSMenuSettings, rows: Array, both: Array) -> void:
 	var t0 := 1000
 	_check(not maps.stalled(t0, t0 + int(maps.answer_timeout_sec * 1000.0) + 50) and maps.stalled(t0, t0 + int(maps.answer_timeout_sec * 2000.0) + 1),
 		"a map change that froze the client does not read as a server that did not answer")
+	maps.last_said = ""
+	maps.receive({"pending": {"ok": true, "text": "Changing to Hill…", "how": "changing", "map": "hill"}})
+	_check(maps.last_said == "Changing to Hill…", "a server's 'the change started' is shown while the change runs")
 
 
 func _test_map_menu_without_table(rows: Array) -> void:

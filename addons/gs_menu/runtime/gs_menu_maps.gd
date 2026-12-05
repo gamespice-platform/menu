@@ -358,8 +358,12 @@ func receive(data: Dictionary) -> void:
 			_say("The server has no other map to offer.")
 			return
 		open_rows(rows, allowed, str(data.get("where", "this server")), flag, vote)
-	elif data.get("result") is Dictionary:
-		_say(str((data["result"] as Dictionary).get("text", "")))
+	else:
+		# "pending" is GameSpice Vote's "the change started": the result follows only after every peer's
+		# download and the host's build, so this is what the player sees meanwhile, never "did not answer".
+		var reply: Variant = data.get("result", data.get("pending"))
+		if reply is Dictionary:
+			_say(str((reply as Dictionary).get("text", "")))
 
 
 func _say(text: String) -> void:

@@ -835,6 +835,9 @@ func _test_modes_rebind(node: GSMenuSettings, rows: Array, both: Array) -> void:
 	var _m9 := node.menu.handle_event(_key(KEY_F6))
 	_check(still and maps.tab == &"modes", "and the old key stops, the new one switches")
 	node.menu.picker.close()
+	var t0 := 1000
+	_check(not maps.stalled(t0, t0 + int(maps.answer_timeout_sec * 1000.0) + 50) and maps.stalled(t0, t0 + int(maps.answer_timeout_sec * 2000.0) + 1),
+		"a map change that froze the client does not read as a server that did not answer")
 
 
 func _test_map_menu_without_table(rows: Array) -> void:

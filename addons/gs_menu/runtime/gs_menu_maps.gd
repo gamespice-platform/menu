@@ -288,9 +288,18 @@ func _ask(l: Object, id: String, with_mode: String = "") -> void:
 	if menu != null and menu.is_inside_tree() and answer_timeout_sec > 0.0:
 		var asked := _waiting_since_msec
 		menu.get_tree().create_timer(answer_timeout_sec).timeout.connect(func() -> void:
-			if _waiting_since_msec == asked:
-				_waiting_since_msec = -1
+			if _waiting_since_msec != asked:
+				return
+			_waiting_since_msec = -1
+			if not stalled(asked, Time.get_ticks_msec()):
 				_say("The server did not answer. Type !rtv to vote for another map."))
+
+
+## True when the client itself was not running between the ask and [param now_msec]: a map change
+## freezes it for seconds, and the timer then fires before the answer queued meanwhile is read.
+## The silence says nothing about the server, so no "did not answer" toast.
+func stalled(asked_msec: int, now_msec: int) -> bool:
+	return now_msec - asked_msec > int(answer_timeout_sec * 2000.0)
 
 
 func _bind(l: Object) -> void:

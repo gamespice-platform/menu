@@ -4,9 +4,14 @@ In-game menus for Godot 4 games, built from data. Press Escape and get a setting
 
 > gs-menu is a [GameSpice](https://gamespice.net) addon (MIT, built with Claude Code). `examples/menu_selftest.tscn` is its headless suite. The Escape menu in every game of [Zee's Games](https://zeesgames.com) comes from here, and those games run on live servers.
 
-## Install
+## Install / Getting started
 
 You need Godot 4.7. [GameSpice Bootstrap](https://github.com/gamespice-platform/bootstrap) clones every project and links the addons for you. To add it by hand, copy these into your project and enable gs-menu under **Project > Project Settings > Plugins**:
+
+```bash
+git clone https://github.com/gamespice-platform/menu
+cp -r menu/addons/gs_menu your-project/addons/   # then enable the plugin (also gs_core, gs_ui, gs_input, gs_settings)
+```
 
 - `addons/gs_menu/` (this repo)
 - `addons/gs_core/` from [GameSpice Core](https://github.com/gamespice-platform/core)
@@ -16,7 +21,7 @@ You need Godot 4.7. [GameSpice Bootstrap](https://github.com/gamespice-platform/
 
 Run `godot --path .` to open the demo. Escape, H, P and M all work.
 
-## What you get
+## What it does
 
 | Feature | What it does |
 | --- | --- |
@@ -258,6 +263,13 @@ These games ship a copy of it:
 - [Look At Me](https://zeesgames.com/look-at-me)
 
 The whole collection is at [zeesgames.com](https://zeesgames.com).
+
+## Documentation
+
+- [`docs/design.md`](docs/design.md): design.
+- [`docs/api-levels.md`](docs/api-levels.md): API levels.
+- [`docs/examples.md`](docs/examples.md): examples.
+- [`docs/net-stat.md`](docs/net-stat.md): the `net_stat` connection display.
 
 ## Status
 

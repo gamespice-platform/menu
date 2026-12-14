@@ -463,6 +463,24 @@ static func resolution_options() -> Array:
 	return out
 
 
+## The "Show suggested maps in map chooser" setting (default on). The key is the one gs-map's GSMapSuggested reads (gs-menu does not depend on gs-map, so the string is repeated here).
+const SUGGESTED_MAPS_KEY: StringName = &"suggested_maps_shown"
+
+
+static func declare_suggested_maps(schema: GSSettingsSchema) -> GSSettingsSchema:
+	_add(schema, GSSettingsDef.boolean(SUGGESTED_MAPS_KEY, true, &"maps")
+		.with_description("List the game's suggested maps in the map chooser. Off lists only workshop and imported maps."))
+	return schema
+
+
+## The toggle for [method declare_suggested_maps], in a "Maps" section of [param page] (the General page).
+static func add_suggested_maps_row(page: GSMenuPage) -> void:
+	if page == null:
+		return
+	page.section("Maps").add(GSMenuRow.toggle(SUGGESTED_MAPS_KEY, "Show suggested maps in map chooser",
+		"The game's suggested maps appear in the map chooser. Off shows only workshop and imported maps."))
+
+
 ## Adds the "Blood splatters" row (`gore`, a game-declared setting GameSpice FX's decals read) to a
 ## video page's Image section. Not stock: only games with blood declare the key.
 static func add_gore_row(video: GSMenuPage) -> void:

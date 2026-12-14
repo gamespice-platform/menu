@@ -48,6 +48,14 @@ static func run(host: Selftest) -> void:
 	host._check(not spec.make_schema().has(&"gore"), "and not when it has none")
 	spec.gore_text = "Blood."
 
+	var sug := GSMenuStock.declare_suggested_maps(GSSettingsSchema.new())
+	host._check(sug.has(&"suggested_maps_shown") and sug.find(&"suggested_maps_shown").default_value == true,
+		"suggested_maps_shown is declared, on by default")
+	host._check(GSMenuStock.declare_suggested_maps(sug).keys().size() == 1, "declaring it twice keeps one def")
+	var sug_page := GSMenuPage.make(&"general", "General")
+	GSMenuStock.add_suggested_maps_row(sug_page)
+	host._check(sug_page.section("Maps").rows.size() == 1, "its row is one toggle in a Maps section")
+
 	var node := GSMenuGameSettings.new(spec)
 	host._check(node.name == "Settings" and node.directory == "user://spec_run_settings" and node.app_namespace == &"spec_run",
 		"the node takes its name, directory and namespace from the spec")

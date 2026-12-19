@@ -144,6 +144,9 @@ func _add_stock_keys() -> void:
 	if ResourceLoader.exists(WORKBENCH_SCRIPT) and bindings.row_for_action(GSMenuBindings.WORKBENCH_ACTION).is_empty() \
 			and bindings.row_for_setting(GSMenuBindings.WORKBENCH_SETTING).is_empty():
 		var _w := bindings.add_workbench("", bindings.free_key([GSMenuBindings.WORKBENCH_KEY, "F9"]))
+	if ResourceLoader.exists(WORKBENCH_SCRIPT) and bindings.row_for_action(GSMenuBindings.MAP_EDIT_ACTION).is_empty() \
+			and bindings.row_for_setting(GSMenuBindings.MAP_EDIT_SETTING).is_empty():
+		var _me := bindings.add_map_edit("", bindings.free_key([GSMenuBindings.MAP_EDIT_KEY, "F10"]))
 	if map_menu and bindings.row_for_action(GSMenuBindings.MAPS_ACTION).is_empty() \
 			and bindings.row_for_setting(GSMenuBindings.MAPS_SETTING).is_empty():
 		var _m := bindings.add_maps("", bindings.free_key([GSMenuBindings.MAPS_KEY, "F3"]))

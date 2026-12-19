@@ -44,6 +44,11 @@ const WORKBENCH_ACTION := &"gs_workbench_toggle"
 const WORKBENCH_SETTING := &"bind_workbench"
 const WORKBENCH_KEY := "Semicolon"
 
+## The in-game map editor toggle (F9), registered by [GSMenuSettings] where GameSpice Workbench is linked. GameSpice Game's GSGameMapEditMode listens on the action.
+const MAP_EDIT_ACTION := &"gs_map_edit_toggle"
+const MAP_EDIT_SETTING := &"bind_map_edit"
+const MAP_EDIT_KEY := "F9"
+
 ## The stock weapon-cycling actions and settings ([method add_wheel_weapons], API 10): the
 ## settings are the ones game-fatal-contact has always stored the wheel's weapon rows as, so a game
 ## that moves its own rows onto these keeps every player's keys.
@@ -236,6 +241,11 @@ func add_teams(group: String = "", key: String = TEAMS_KEY) -> GSMenuBindings:
 ## The workbench toggle key (`gs_workbench_toggle`, stored as `bind_workbench`), the semicolon by default, on the help card. The avatar pose moved to the apostrophe for it.
 func add_workbench(group: String = "", key: String = WORKBENCH_KEY) -> GSMenuBindings:
 	return add(WORKBENCH_ACTION, WORKBENCH_SETTING, "Workbench", key, group if group != "" else help_group())
+
+
+## The map editor key (`gs_map_edit_toggle`, stored as `bind_map_edit`), F9 by default, on the help card next to the workbench.
+func add_map_edit(group: String = "", key: String = MAP_EDIT_KEY) -> GSMenuBindings:
+	return add(MAP_EDIT_ACTION, MAP_EDIT_SETTING, "Map editor", key, group if group != "" else help_group())
 
 
 ## The three avatar action keys (emote, pose, gesture), on [param group] or the help card.

@@ -47,4 +47,4 @@ What each `GSMenuApi.LEVEL` added; the rule for bumping is on `GSAddonApi`.
 25 GSMenuScoreboard.flow_columns and FLOW_COLUMN_WIDTH: a list too tall for the panel flows into side-by-side columns before it scrolls; the header counts players and bots from the rows ("bot": true).
 26 GSMenuScoreboard.prepare_shallow (default off): prepare gets a top-level copy of the snapshot, not a deep one, for a game whose prepare replaces keys and edits no row in place.
 27 GSMenuStock.declare_suggested_maps and add_suggested_maps_row: the "Show suggested maps in map chooser" setting (suggested_maps_shown, default on) and its toggle row.
-28: map rows and picker items take a `banner` (a wide texture or path) that wins over `thumbnail`: the frame and row grow; GSMenuPicker.picture_texture().
+28: map rows and picker items take a `banner` (a wide texture or path) that wins over `thumbnail`: the frame and row grow; GSMenuPicker.picture_texture(); GSMenuBindings.add_map_edit() (F9, `gs_map_edit_toggle`, `bind_map_edit`), a stock help-card row where GameSpice Workbench is linked.

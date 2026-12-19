@@ -87,6 +87,28 @@ func _test_workbench_key() -> void:
 	InputMap.erase_action(GSMenuBindings.WORKBENCH_ACTION)
 
 
+func _test_map_edit_key() -> void:
+	_section("the map editor key is F9, a rebindable row on the help card, and a stock key where the workbench is linked")
+	var table := GSMenuBindings.new().add_map_edit("General")
+	var row := table.row_for_action(GSMenuBindings.MAP_EDIT_ACTION)
+	var def := GSInputBinding.from_text(str(row.get("default", ""))) as InputEventKey
+	_check(def != null and def.physical_keycode == KEY_F9, "the default binding is F9")
+	_check(table.defaults_on("F9").size() == 1, "and no other row shares it")
+	var node := GSMenuSettings.new()
+	node.app_namespace = &"menu_me_key"
+	node.config = GSMenuConfig.new()
+	add_child(node)
+	var _s := node.setup(GSSettingsStoreMemory.new(), false)
+	var has_wb := ResourceLoader.exists(GSMenuSettings.WORKBENCH_SCRIPT)
+	var listed := not node.bindings.row_for_action(GSMenuBindings.MAP_EDIT_ACTION).is_empty()
+	_check(listed == has_wb, "the stock table lists it exactly where the workbench is linked (workbench linked: %s)" % has_wb)
+	var ev := InputMap.action_get_events(GSMenuBindings.MAP_EDIT_ACTION)
+	_check(not has_wb or (ev.size() == 1 and (ev[0] as InputEventKey).physical_keycode == KEY_F9), "the action is in the InputMap on F9")
+	node.queue_free()
+	if InputMap.has_action(GSMenuBindings.MAP_EDIT_ACTION):
+		InputMap.erase_action(GSMenuBindings.MAP_EDIT_ACTION)
+
+
 func _test_avatar_action_keys() -> void:
 	_section("comma, apostrophe and slash are the emote, pose and gesture rows")
 	var node := GSMenuSettings.new()

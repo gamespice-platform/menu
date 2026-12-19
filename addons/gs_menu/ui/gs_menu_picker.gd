@@ -3,7 +3,7 @@ extends Control
 
 ## A numbered list to pick one thing from, a page at a time: maps, a team, a class, a vote. Example: docs/examples.md.
 ## Keys are the community-server menu keys: 1-7 pick a row, 8 previous page, 9 next, 0 closes; the mouse works too and a row says its number.
-## An item is `{id, name, tags, current, warn, detail, thumbnail}`; `current` lights the row and opens on its page; a page with no thumbnails draws no frames.
+## An item is `{id, name, tags, current, warn, detail, thumbnail, banner}`; a `banner` (a wide picture) wins over the `thumbnail` and makes the frame and the row bigger; `current` lights the row and opens on its page; a page with no thumbnails draws no frames.
 
 signal closed()
 
@@ -262,9 +262,26 @@ func _page_is_rich() -> bool:
 func _page_has_pictures() -> bool:
 	for row in range(1, PAGE_SIZE + 1):
 		var it: Variant = at_row(row)
-		if it is Dictionary and thumbnail_texture((it as Dictionary).get("thumbnail")) != null:
+		if it is Dictionary and picture_texture(it as Dictionary) != null:
 			return true
 	return false
+
+
+## Whether any item on this page has a banner that resolves (the page then draws wide frames).
+func _page_has_banners() -> bool:
+	for row in range(1, PAGE_SIZE + 1):
+		var it: Variant = at_row(row)
+		if it is Dictionary and thumbnail_texture((it as Dictionary).get("banner")) != null:
+			return true
+	return false
+
+
+## An item's picture: its banner when that resolves, else its thumbnail, else null.
+static func picture_texture(it: Dictionary) -> Texture2D:
+	var tex := thumbnail_texture(it.get("banner"))
+	if tex == null:
+		tex = thumbnail_texture(it.get("thumbnail"))
+	return tex
 
 
 ## A picture for [param value]: a texture as it is, a path loaded when it exists, else null.
@@ -301,7 +318,8 @@ func _row(row: int, it: Dictionary) -> Control:
 	button.name = "Row%d" % row
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	button.focus_mode = Control.FOCUS_NONE
-	button.custom_minimum_size = Vector2(0, 58 if rich else 38)
+	var banners := _page_has_banners()
+	button.custom_minimum_size = Vector2(0, 76 if banners else (58 if rich else 38))
 	button.pressed.connect(func() -> void: var _p := pick(row))
 
 	var line := HBoxContainer.new()
@@ -321,10 +339,10 @@ func _row(row: int, it: Dictionary) -> Control:
 		var frame := PanelContainer.new()
 		frame.name = "Thumb"
 		frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		frame.custom_minimum_size = Vector2(80, 45)
+		frame.custom_minimum_size = Vector2(128, 64) if banners else Vector2(80, 45)
 		frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		frame.add_theme_stylebox_override(&"panel", kit.box(Color(p.backdrop, 0.35), 6, p.line, 1, Vector4(0, 0, 0, 0)))
-		var tex := thumbnail_texture(it.get("thumbnail"))
+		var tex := picture_texture(it)
 		if tex != null:
 			var pic := TextureRect.new()
 			pic.texture = tex

@@ -241,6 +241,8 @@ func items_for(rows: Array) -> Array:
 			"warn": bool(row.get("warn", false))}
 		if row.get("thumbnail") != null and str(row.get("thumbnail")) != "":
 			item["thumbnail"] = row["thumbnail"]
+		if row.get("banner") != null and str(row.get("banner")) != "":
+			item["banner"] = row["banner"]
 		out.append(item)
 	return out
 

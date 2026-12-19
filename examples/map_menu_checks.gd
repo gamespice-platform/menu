@@ -65,6 +65,17 @@ static func run(host: Selftest) -> void:
 	await host.get_tree().process_frame
 	host._check(node.menu.picker.find_children("Thumb", "PanelContainer", true, false).is_empty(),
 		"and a page where no map has a picture draws no empty frames")
+	var wide := ImageTexture.create_from_image(Image.create(32, 9, false, Image.FORMAT_RGB8))
+	var banner_items := node.menu.maps.items_for([{"id": "a", "name": "A", "thumbnail": "", "banner": wide}, {"id": "b", "name": "B", "banner": ""}])
+	host._check(banner_items[0].get("banner") == wide and not (banner_items[1] as Dictionary).has("banner"),
+		"a row's banner reaches its picker item, an empty one does not")
+	node.menu.picker.open(banner_items, "x")
+	await host.get_tree().process_frame
+	var frame := node.menu.picker.find_child("Thumb", true, false) as Control
+	host._check(frame != null and frame.custom_minimum_size.x > 80.0 and node.menu.picker.find_children("*", "TextureRect", true, false).size() == 1,
+		"a banner draws a wider frame than a thumbnail")
+	var fallback := GSMenuPicker.picture_texture({"banner": "res://nope.png", "thumbnail": wide})
+	host._check(fallback == wide, "a banner that does not resolve falls back to the thumbnail")
 	node.menu.picker.visible = false
 	await _solo(host, node, maps, changed, game_picks)
 	await _refusal_and_toasts(host, node, rows)

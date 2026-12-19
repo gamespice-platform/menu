@@ -277,10 +277,13 @@ func _page_has_banners() -> bool:
 
 
 ## An item's picture: its banner when that resolves, else its thumbnail, else null.
-static func picture_texture(it: Dictionary) -> Texture2D:
-	var tex := thumbnail_texture(it.get("banner"))
+static func picture_texture(it: Variant) -> Texture2D:
+	if not (it is Dictionary):
+		return null
+	var d := it as Dictionary
+	var tex := thumbnail_texture(d.get("banner"))
 	if tex == null:
-		tex = thumbnail_texture(it.get("thumbnail"))
+		tex = thumbnail_texture(d.get("thumbnail"))
 	return tex
 
 

@@ -57,6 +57,9 @@ var mode: StringName = &""
 ## The tab showing: `&"maps"` or `&"modes"`.
 var tab: StringName = TAB_MAPS
 
+## A map with no banner and no thumbnail gets [method generated_banner], so every row has a picture of its own colour.
+var generated_banners: bool = true
+
 const TAB_MAPS := &"maps"
 const TAB_MODES := &"modes"
 
@@ -243,8 +246,25 @@ func items_for(rows: Array) -> Array:
 			item["thumbnail"] = row["thumbnail"]
 		if row.get("banner") != null and str(row.get("banner")) != "":
 			item["banner"] = row["banner"]
+		elif generated_banners and not item.has("thumbnail"):
+			item["banner"] = generated_banner(id)
 		out.append(item)
 	return out
+
+
+## A wide gradient keyed by [param id]: the same map is the same colour in every game and on every client.
+static func generated_banner(id: String) -> Texture2D:
+	var hue := float(hash(id) % 360) / 360.0
+	var gradient := Gradient.new()
+	gradient.set_color(0, Color.from_hsv(hue, 0.55, 0.42))
+	gradient.set_color(1, Color.from_hsv(fmod(hue + 0.08, 1.0), 0.6, 0.18))
+	var texture := GradientTexture2D.new()
+	texture.gradient = gradient
+	texture.fill_from = Vector2(0.0, 0.0)
+	texture.fill_to = Vector2(1.0, 1.0)
+	texture.width = 256
+	texture.height = 64
+	return texture
 
 
 ## A row was picked: change it solo, or ask the server.

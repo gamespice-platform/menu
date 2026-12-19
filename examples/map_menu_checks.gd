@@ -54,6 +54,7 @@ static func run(host: Selftest) -> void:
 	var maps := node.use_maps(func() -> Array: return rows, func(id: StringName) -> GSResult:
 		changed.append(id)
 		return GSResult.success(id))
+	node.menu.maps.generated_banners = false  # this check is about thumbnails and empty frames
 	host._check(maps != null and node.menu.handle_event(host._key(KEY_M)) and node.menu.picker.is_open(), "solo, M opens the picker")
 	await host.get_tree().process_frame
 	var texts := host._texts(node.menu.picker)
@@ -66,10 +67,13 @@ static func run(host: Selftest) -> void:
 	host._check(node.menu.picker.find_children("Thumb", "PanelContainer", true, false).is_empty(),
 		"and a page where no map has a picture draws no empty frames")
 	var wide := ImageTexture.create_from_image(Image.create(32, 9, false, Image.FORMAT_RGB8))
+	node.menu.maps.generated_banners = true
 	var banner_items := node.menu.maps.items_for([{"id": "a", "name": "A", "thumbnail": "", "banner": wide}, {"id": "b", "name": "B", "banner": ""}])
-	host._check(banner_items[0].get("banner") == wide and not (banner_items[1] as Dictionary).has("banner"),
-		"a row's banner reaches its picker item, an empty one does not")
-	node.menu.picker.open(banner_items, "x")
+	host._check(banner_items[0].get("banner") == wide and (banner_items[1] as Dictionary).get("banner") is Texture2D,
+		"a row's banner reaches its picker item, an empty one gets the generated gradient")
+	var plain := node.menu.maps.items_for([{"id": "t", "name": "T", "thumbnail": wide}])
+	host._check(not (plain[0] as Dictionary).has("banner"), "a row with a thumbnail keeps it and gets no generated banner")
+	node.menu.picker.open([banner_items[0]], "x")
 	await host.get_tree().process_frame
 	var frame := node.menu.picker.find_child("Thumb", true, false) as Control
 	host._check(frame != null and frame.custom_minimum_size.x > 80.0 and node.menu.picker.find_children("*", "TextureRect", true, false).size() == 1,

@@ -157,6 +157,8 @@ func setup() -> GSResult:
 
 	if pages.is_empty():
 		pages = GSMenuStock.pages(config)
+	if page(&"server") == null:
+		add_page(GSMenuServer.page(self))
 	_wire_stock_rows()
 	_ensure_help_action()
 

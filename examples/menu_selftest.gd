@@ -35,6 +35,7 @@ func _run() -> void:
 	await load("res://examples/touch_checks.gd").run(self)
 	await _test_voice()
 	await load("res://examples/help_leave_checks.gd").run(self)
+	await load("res://examples/server_page_checks.gd").run(self)
 	await load("res://examples/game_settings_checks.gd").run(self)
 	await load("res://examples/exit_tree_checks.gd").run(self)
 	await load("res://examples/map_menu_checks.gd").run(self)

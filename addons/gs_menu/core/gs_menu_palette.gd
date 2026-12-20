@@ -64,6 +64,10 @@ extends Resource
 ## How much the accent glows, 0 to 1: a shadow of it round the main button and a ring set
 ## outside a focused one. 0 is the flat look every theme before Gamespice has.
 @export_range(0.0, 1.0, 0.01) var glow: float = 0.0
+## 1 draws the console's flat look: ghost buttons (no fill until hovered), small-radius
+## fields, a bottom edge and a soft shadow on the window, a monospace table. 0 keeps
+## the filled, outlined look every theme before Console has. Only 0 and 1 are meaningful.
+@export_range(0.0, 1.0, 0.01) var ghost: float = 0.0
 
 @export_group("")
 ## Colours a game names for itself — a team, a rarity, a medal — so they change with the
@@ -81,7 +85,12 @@ const FIELDS: Array[StringName] = [
 ]
 
 ## The non-colour numbers a theme holds, read and written beside [constant FIELDS].
-const NUMBERS: Array[StringName] = [&"hud_team_fill", &"glow"]
+const NUMBERS: Array[StringName] = [&"hud_team_fill", &"glow", &"ghost"]
+
+
+## Whether this theme draws the console's flat look. See [member ghost].
+func is_ghost() -> bool:
+	return ghost >= 0.5
 
 
 ## The accent as a faint wash: a selected page, a hovered item, a listening key.

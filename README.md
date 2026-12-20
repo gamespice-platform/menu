@@ -32,7 +32,7 @@ Run `godot --path .` to open the demo. Escape, H, P and M all work.
 | Picker | A numbered list, seven to a page: 1 to 7 pick, 8 and 9 turn the page, 0 closes. Used for maps, teams and classes. |
 | Map, team and loadout menus | M opens a map picker, the period key a team screen, B a loadout screen. On a server the server decides; solo, the game does. See [docs/examples.md](docs/examples.md). |
 | HUD layout editor | Drag HUD pieces anywhere, right-click to reset one. Positions are saved as fractions of the screen. |
-| Themes | Eight ship: Midnight, Ember, Violet, Classic, Arcade, Paper, High contrast and GameSpice. A theme colours the menus and the HUD. Games, JSON files and servers can add more, and a host can set `gs_menu/theme/platform_default` so every game it runs opens in its theme. |
+| Themes | Nine ship: Console (the default, the look of GameSpice Console: flat ghost buttons, a 2px bottom edge and soft shadow on the window, hover rows, a monospace table; the `ghost` token on a theme switches it), Midnight, Ember, Violet, Classic, Arcade, Paper, High contrast and GameSpice. A theme colours the menus and the HUD. Games, JSON files and servers can add more, and a host can set `gs_menu/theme/platform_default` so every game it runs opens in its theme. |
 | Scoreboard | Hold Tab: server name, map and slots, teams in their colours, and a row per player with score, time connected and ping, plus your own columns. Players choose which columns to show under Settings > General > Scoreboard. |
 | Connection overlay | `net_stat` shows frame rate, ping, jitter, loss and bytes in and out, with a graph. See [docs/net-stat.md](docs/net-stat.md). |
 | Server rules | While connected, a server can hide rows and pages, narrow the themes, reword Leave and cap a setting such as field of view. It can never read or change a player's stored value. Leaving restores everything. |
@@ -158,7 +158,7 @@ GS_MENU_THEME=paper godot --path . -- --menu-browser-tips=on
 | --- | --- | --- |
 | `brand_mark` | empty | Small filled mark at the top of the sidebar. |
 | `brand_name` | `Menu` | The words beside it. |
-| `theme` | `midnight` | The theme a new player gets. |
+| `theme` | `console` | The theme a new player gets. |
 | `themes_allowed` | all | Which themes are offered. |
 | `themes_file` | empty | A JSON file of more themes. |
 | `pages_hidden` | none | Page ids left out of the sidebar. |
@@ -210,7 +210,7 @@ Stored per device unless the last column says otherwise.
 | `shake_scale` | 1.0 | 0 to 2 | device |
 | `allow_flashes` | on | on, off | device |
 | `reduce_motion` | off | on, off | device |
-| `ui_theme` | `midnight` | the themes | account |
+| `ui_theme` | `console` | the themes | account |
 | `hud_scale` | 1.0 | 0.7 to 1.4 | account |
 | `show_fps` | off | on, off | device |
 | `scoreboard_hidden` | empty | column keys | device |

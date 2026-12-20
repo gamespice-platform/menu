@@ -134,6 +134,9 @@ static func default_columns() -> Array[Dictionary]:
 	]
 
 
+var _look: GSMenuScoreboardLook = null
+
+
 func _ready() -> void:
 	if kit == null:
 		kit = GSMenuKit.new()
@@ -146,6 +149,7 @@ func _ready() -> void:
 
 func restyle(new_kit: GSMenuKit) -> void:
 	kit = new_kit
+	_look = GSMenuScoreboardLook.new(new_kit)
 	if not _built:
 		return
 	_live_rows.clear()
@@ -157,6 +161,7 @@ func restyle(new_kit: GSMenuKit) -> void:
 
 
 func _build() -> void:
+	_look = GSMenuScoreboardLook.new(kit)
 	theme = kit.theme()
 	_frame = GSMenuScoreboardFrame.new(kit)
 	_flow = GSMenuScoreboardFlow.new(kit)
@@ -574,7 +579,7 @@ func _flow_lists(across: int) -> void:
 func _column_titles() -> Control:
 	var line := HBoxContainer.new()
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	line.add_theme_constant_override(&"separation", 12)
+	line.add_theme_constant_override(&"separation", 6 if kit.ghost() else 12)
 	var pad := MarginContainer.new()
 	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	# The card's own margin plus a row's, so a title sits over its column's numbers.
@@ -583,9 +588,17 @@ func _column_titles() -> Control:
 	pad.add_child(line)
 	for c in visible_columns():
 		var l := kit.label(str(c.get("title", "")), kit.size_small - 1, kit.palette.dim, true)
-		_size_cell(l, c)
+		if kit.ghost():
+			l.text = l.text.to_upper()
+		_look.size_cell(l, c)
 		line.add_child(l)
 	return pad
+
+
+func _row_box(you: bool, hot: bool = false) -> StyleBox:
+	if _look == null:
+		_look = GSMenuScoreboardLook.new(kit)
+	return _look.row_box(you, hot)
 
 
 func _row(row: Dictionary) -> Control:
@@ -594,13 +607,15 @@ func _row(row: Dictionary) -> Control:
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.set_meta(&"gs_you", you)
 	panel.add_theme_stylebox_override(&"panel", _row_box(you))
+	if kit.ghost():
+		_look.wire_hover(panel)
 	var line := HBoxContainer.new()
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	line.add_theme_constant_override(&"separation", 12)
+	line.add_theme_constant_override(&"separation", 6 if kit.ghost() else 12)
 	panel.add_child(line)
 	for c in visible_columns():
 		var cell := _cell(c, row)
-		_size_cell(cell, c)
+		_look.size_cell(cell, c)
 		line.add_child(cell)
 	return panel
 
@@ -647,12 +662,6 @@ func _stock_row(row: Dictionary) -> Control:
 	return panel
 
 
-func _row_box(you: bool) -> StyleBox:
-	var p := kit.palette
-	var none := Color(0, 0, 0, 0)
-	return kit.box(p.accent_wash() if you else none, kit.radius_small, p.accent if you else none, 1 if you else 0, Vector4(ROW_PAD, 5, ROW_PAD, 5))
-
-
 ## Writes [param row] into a row [method _row] built earlier for the same columns: what it would have built, without new Controls for text.
 func _refill(panel: PanelContainer, row: Dictionary) -> void:
 	var you := bool(row.get("you", false))
@@ -667,7 +676,7 @@ func _refill(panel: PanelContainer, row: Dictionary) -> void:
 		var kind := StringName(c.get("kind", KIND_TEXT))
 		if kind == KIND_CUSTOM or kind == KIND_AVATAR or not (old is Label):
 			var cell := _cell(c, row)
-			_size_cell(cell, c)
+			_look.size_cell(cell, c)
 			line.add_child(cell)
 			line.move_child(cell, i)
 			line.remove_child(old)
@@ -676,25 +685,6 @@ func _refill(panel: PanelContainer, row: Dictionary) -> void:
 		var l := old as Label
 		l.text = _cell_text(c, row)
 		l.add_theme_color_override(&"font_color", _cell_colour(c, row))
-
-
-func _size_cell(cell: Control, column: Dictionary) -> void:
-	cell.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var w := float(column.get("width", 1.0))
-	if w <= 0.0:
-		cell.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-		if cell.custom_minimum_size.x < 28.0:
-			cell.custom_minimum_size.x = 28.0
-		return
-	cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	cell.size_flags_stretch_ratio = w
-	if cell is Label:
-		var kind := StringName(str(column.get("kind", KIND_TEXT)))
-		var right := kind == KIND_NUMBER or kind == KIND_PING or kind == KIND_DURATION
-		(cell as Label).horizontal_alignment = int(column.get("align",
-			HORIZONTAL_ALIGNMENT_RIGHT if right else HORIZONTAL_ALIGNMENT_LEFT))
-		(cell as Label).clip_text = true
-		(cell as Label).text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 
 
 func _cell(column: Dictionary, row: Dictionary) -> Control:
@@ -719,7 +709,10 @@ func _cell(column: Dictionary, row: Dictionary) -> Control:
 				holder.add_child(pic)
 			return holder
 
-	return kit.label(_cell_text(column, row), kit.size_body, _cell_colour(column, row), key == &"name")
+	var l := kit.label(_cell_text(column, row), kit.size_body, _cell_colour(column, row), key == &"name")
+	if kit.ghost() and key != &"name":
+		l.add_theme_font_override(&"font", kit.table_font())
+	return l
 
 
 func _cell_value(column: Dictionary, row: Dictionary) -> Variant:

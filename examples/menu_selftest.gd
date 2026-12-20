@@ -3,7 +3,7 @@ extends "res://examples/menu_selftest_keys.gd"
 ## Exercises gs-menu with no game: the data model, stock settings and what applies them, the bindings table, the screens, the facade's keys, and what a server may do.
 ## CHECKS is the guard the section counter cannot be: a script error aborts that test, not the run, and only the total notices checks that never ran.
 const SECTIONS := 38
-const CHECKS := 598
+const CHECKS := 603
 
 
 func _ready() -> void:
@@ -101,16 +101,30 @@ func _test_themes() -> void:
 	_section("The catalogue")
 
 	var t := GSMenuThemes.stock()
-	_check(t.size() == 8, "eight stock themes")
-	_check(t.default_id() == &"midnight", "Midnight first, so it is the default")
+	_check(t.size() == 9, "nine stock themes")
+	_check(t.default_id() == &"console", "Console first, so it is the default")
 	_check(t.named(&"paper").is_light(), "Paper is a light theme")
-	_check(t.named(&"no such theme").id == &"midnight", "an unknown id draws the default, not nothing")
-	_check(t.next(&"gamespice") == &"midnight", "the theme key wraps round the end")
+	_check(t.named(&"no such theme").id == &"console", "an unknown id draws the default, not nothing")
+	_check(t.next(&"gamespice") == &"console", "the theme key wraps round the end")
+	_check(t.named(&"console").is_ghost() and not t.named(&"midnight").is_ghost(), "only Console is the flat ghost look")
+	var ghost_back := GSMenuPalette.from_dictionary(t.named(&"console").to_dictionary())
+	_check(ghost_back.ok and ghost_back.value.is_ghost(), "and the flag survives a round trip through the theme's data")
+	var ghost_kit := GSMenuKit.new()
+	ghost_kit.palette = t.named(&"console")
+	_check(ghost_kit.ghost() and ghost_kit.table_font() != null, "the kit follows it, with a table font")
+	var plain_kit := GSMenuKit.new()
+	plain_kit.palette = t.named(&"midnight")
+	_check(not plain_kit.ghost(), "and a filled theme leaves the kit as it was")
+	var ghost_board := GSMenuScoreboard.new()
+	ghost_board.kit = ghost_kit
+	_check(ghost_board._row_box(true) == ghost_board._row_box(true) and ghost_board._row_box(false, true) != ghost_board._row_box(false),
+		"a scoreboard row's box is shared, so a redraw allocates none")
+	ghost_board.free()
 
 	var ember := t.named(&"ember").derive(&"ember", "Ember, but blue")
 	ember.accent = Color.BLUE
 	t.add(ember)
-	_check(t.ids()[1] == &"ember" and t.named(&"ember").accent == Color.BLUE,
+	_check(t.ids()[2] == &"ember" and t.named(&"ember").accent == Color.BLUE,
 		"a theme with a stock theme's id replaces it in place")
 
 	var made := t.add_dictionary({"id": "mint", "base": "midnight", "accent": "#7fffd4"})
@@ -130,7 +144,7 @@ func _test_themes() -> void:
 	f.close()
 	var t2 := GSMenuThemes.stock()
 	var loaded := t2.load_json(path)
-	_check(loaded.ok and t2.find(&"dusk") != null and t2.size() == 9, "a file of themes adds them")
+	_check(loaded.ok and t2.find(&"dusk") != null and t2.size() == 10, "a file of themes adds them")
 	_check(t2.load_json(dir + "/missing.json").ok, "and a missing file is the first launch, not an error")
 	f = FileAccess.open(path, FileAccess.WRITE)
 	f.store_string("{ not json")
@@ -547,10 +561,10 @@ func _test_facade() -> void:
 
 	var surface_before := menu.screen.theme.get_stylebox(&"normal", &"Button") as StyleBoxFlat
 	_check(menu.handle_event(_key(KEY_P)), "the theme key is the menu's")
-	_check(menu.settings.get_string(&"ui_theme") == "ember", "and stores the next theme")
-	_check(themes_seen == [&"ember"], "which every screen hears about once")
+	_check(menu.settings.get_string(&"ui_theme") == "midnight", "and stores the next theme")
+	_check(themes_seen == [&"midnight"], "which every screen hears about once")
 	var surface_after := menu.screen.theme.get_stylebox(&"normal", &"Button") as StyleBoxFlat
-	_check(surface_before != surface_after and menu.kit.palette.id == &"ember", "and is rebuilt in")
+	_check(surface_before != surface_after and menu.kit.palette.id == &"midnight", "and is rebuilt in")
 	_check(menu.help.kit == menu.kit and menu.picker.kit == menu.kit, "the help and the picker too")
 
 	var _same := menu.settings.set_value(&"show_fps", true)
@@ -917,7 +931,7 @@ func _test_gamespice() -> void:
 	narrowed.themes_allowed = PackedStringArray(["paper", "contrast"])
 	_check(narrowed.make_themes().default_id() == &"paper", "unless the game does not offer it")
 	ProjectSettings.set_setting(GSMenuThemes.PLATFORM_SETTING, null)
-	_check(GSMenuConfig.new().make_themes().default_id() == &"midnight", "and without one Midnight stays the default")
+	_check(GSMenuConfig.new().make_themes().default_id() == &"console", "and without one Console stays the default")
 
 
 func _test_hud_follows() -> void:
@@ -943,6 +957,7 @@ func _test_hud_follows() -> void:
 	_check(not GSMenuPalette.from_dictionary({"id": "x", "hud_team_fill": "lots"}).ok, "and a number nobody can read is refused")
 
 	var menu := _menu()
+	var _mid := menu.settings.set_value(&"ui_theme", &"midnight")
 	var root := Control.new()
 	root.size = Vector2(1280.0, 720.0)
 	add_child(root)

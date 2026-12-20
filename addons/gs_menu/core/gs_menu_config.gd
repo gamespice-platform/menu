@@ -13,7 +13,7 @@ extends GSConfig
 @export var brand_name: String = "Menu"
 
 ## The theme a player who has never chosen gets, and the one an unknown id resolves to.
-@export var theme: StringName = &"midnight"
+@export var theme: StringName = &"console"
 
 ## The themes offered, in the catalogue's order. Empty is every theme.
 @export var themes_allowed: PackedStringArray = PackedStringArray()
@@ -137,7 +137,7 @@ func fps_list(keep: int = -1) -> Array[int]:
 	return out
 
 
-## The theme catalogue this config describes: the stock eight and the file's, narrowed to [member themes_allowed],
+## The theme catalogue this config describes: the stock nine and the file's, narrowed to [member themes_allowed],
 ## with [member theme] first, or the platform's theme ([method GSMenuThemes.platform_default]) when offered.
 ## What [GSMenu] draws with when given no catalogue, and what [method apply_to_schema] offers.
 func make_themes(base: GSMenuThemes = null) -> GSMenuThemes:

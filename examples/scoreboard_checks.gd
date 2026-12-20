@@ -149,7 +149,7 @@ static func _hidden(host: Selftest, menu: GSMenu, board: GSMenuScoreboard) -> vo
 	board.open()
 	await host.get_tree().process_frame
 	var texts := host._texts(board)
-	host._check(not texts.has("Best") and texts.has("Ping") and texts.has("Score"), "a column the game starts hidden is not drawn")
+	host._check(not (texts.has("Best") or texts.has("Best".to_upper())) and (texts.has("Ping") or texts.has("Ping".to_upper())) and (texts.has("Score") or texts.has("Score".to_upper())), "a column the game starts hidden is not drawn")
 	menu.open(&"general")
 	await host.get_tree().process_frame
 	host._check(host._row_control(menu, "scoreboard_col_ping") != null and host._row_control(menu, "scoreboard_col_best") != null
@@ -158,7 +158,7 @@ static func _hidden(host: Selftest, menu: GSMenu, board: GSMenuScoreboard) -> vo
 	host._check(host._row_control(menu, "scoreboard_col_name") == null and host._row_control(menu, "scoreboard_col_avatar") == null,
 		"but neither the required name nor an untitled column")
 	var titles := menu.screen.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text)
-	host._check(titles.has("Ping") and titles.has("Time") and titles.has("Best"), "by the titles the board draws")
+	host._check((titles.has("Ping") or titles.has("Ping".to_upper())) and (titles.has("Time") or titles.has("Time".to_upper())) and (titles.has("Best") or titles.has("Best".to_upper())), "by the titles the board draws")
 	menu.close()
 	# Opening the menu puts a held board away; hold it again.
 	board.open()
@@ -168,16 +168,16 @@ static func _choices(host: Selftest, menu: GSMenu, board: GSMenuScoreboard) -> v
 	var ping_off := menu.settings.set_value(GSMenuScoreboard.SETTING, "ping,seconds")
 	await host.get_tree().process_frame
 	var texts := host._texts(board)
-	host._check(ping_off.ok and not texts.has("Ping") and not texts.has("77") and not texts.has("Time") and not texts.has("0:30"),
+	host._check(ping_off.ok and not (texts.has("Ping") or texts.has("Ping".to_upper())) and not texts.has("77") and not (texts.has("Time") or texts.has("Time".to_upper())) and not texts.has("0:30"),
 		"a setting change redraws the open board: titles and rows lose the column")
-	host._check(texts.has("Score") and texts.has("Player") and texts.has("3") and texts.has("Solo") and texts.has("K"),
+	host._check((texts.has("Score") or texts.has("Score".to_upper())) and (texts.has("Player") or texts.has("Player".to_upper())) and texts.has("3") and texts.has("Solo") and (texts.has("K") or texts.has("K".to_upper())),
 		"and the rest still lays out")
 	host._check(board.visible_columns().size() == board.columns.size() - 3, "visible_columns is the subset (ping, seconds, best)")
 
 	var _nm := menu.settings.set_value(GSMenuScoreboard.SETTING, "name,score")
 	await host.get_tree().process_frame
 	texts = host._texts(board)
-	host._check(texts.has("Player") and texts.has("Solo") and not texts.has("Score"), "the name column cannot be hidden")
+	host._check((texts.has("Player") or texts.has("Player".to_upper())) and texts.has("Solo") and not (texts.has("Score") or texts.has("Score".to_upper())), "the name column cannot be hidden")
 	var _all := menu.settings.set_value(GSMenuScoreboard.SETTING, "avatar,name,score,seconds,ping,kills,rank,nonsense")
 	await host.get_tree().process_frame
 	host._check(board.visible_columns().size() == 1 and host._texts(board).has("Solo"), "any subset draws, an unknown key is ignored")
@@ -185,7 +185,7 @@ static func _choices(host: Selftest, menu: GSMenu, board: GSMenuScoreboard) -> v
 	var _show := menu.settings.set_value(GSMenuScoreboard.SETTING, "+best")
 	await host.get_tree().process_frame
 	texts = host._texts(board)
-	host._check(texts.has("Best") and texts.has("Ping"), "the player's choice overrides the game's default-hidden")
+	host._check((texts.has("Best") or texts.has("Best".to_upper())) and (texts.has("Ping") or texts.has("Ping".to_upper())), "the player's choice overrides the game's default-hidden")
 	var _toggle := menu.settings.set_value(GSMenuScoreboard.SETTING, "")
 	menu.scoreboard_column_rows()[0].setter.call(false)
 	host._check(GSMenuScoreboard.parse_choices(menu.settings.get_string(GSMenuScoreboard.SETTING, "")).size() == 1,

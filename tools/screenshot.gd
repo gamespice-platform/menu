@@ -39,7 +39,7 @@ func _run() -> void:
 			menu.open_help(null, false)
 			await _shot("help_paper")
 			menu.help.close()
-	var _m := settings.set_value(&"ui_theme", &"midnight")
+	var _m := settings.set_value(&"ui_theme", &"console")
 
 	# A server that caps the view, hides a row and turns the flashlight off.
 	_demo.set("server_allows_flashlight", false)
@@ -127,7 +127,7 @@ func _loadout_shots(menu: GSMenu, settings: GSSettingsManager) -> void:
 	await _frames(2)
 	menu.loadout_screen.show_slot(1)
 	await _shot("loadout_paper")
-	var _mt := settings.set_value(&"ui_theme", &"midnight")
+	var _mt := settings.set_value(&"ui_theme", &"console")
 	menu.loadout_screen.close()
 	await _shot("loadout_toast")
 	root.get_window().size = Vector2i(854, 480)
@@ -153,7 +153,7 @@ func _scoreboard_shots(menu: GSMenu, settings: GSSettingsManager) -> void:
 	menu.scoreboard.open()
 	await _shot("scoreboard_paper")
 	menu.scoreboard.close()
-	var _m2 := settings.set_value(&"ui_theme", &"midnight")
+	var _m2 := settings.set_value(&"ui_theme", &"console")
 	menu.scoreboard.source = Callable(_demo.get_script(), &"roster")
 	var _hide := settings.set_value(&"scoreboard_hidden", "deaths,seconds")
 	menu.open(&"general")
@@ -228,7 +228,7 @@ func _net_stat_shots(menu: GSMenu, settings: GSSettingsManager) -> void:
 
 	var _one := settings.set_value(&"net_stat", 1)
 	var _tr := settings.set_value(&"net_stat_position", &"bottom_right")
-	var _m := settings.set_value(&"ui_theme", &"midnight")
+	var _m := settings.set_value(&"ui_theme", &"console")
 	await _shot("net_stat_1")
 	var _off := settings.set_value(&"net_stat", 0)
 

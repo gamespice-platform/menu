@@ -10,7 +10,7 @@ const CHANNEL := "menu.themes"
 var _palettes: Array[GSMenuPalette] = []
 
 
-## The eight stock themes. [b]Midnight[/b] is the default, a dark HUD on deep plates;
+## The nine stock themes. [b]Console[/b] is the default, the in-game console's look; [b]Midnight[/b] is a dark HUD on deep plates;
 ## [b]Arcade[/b] is the first FC HUD's bright look; [b]Paper[/b] is light; [b]High
 ## contrast[/b] is for a player who cannot read grey on grey; [b]Gamespice[/b] is the web shell's.
 static func stock() -> GSMenuThemes:
@@ -26,6 +26,23 @@ static func stock() -> GSMenuThemes:
 ## The stock palettes as data, in the format [method GSMenuPalette.from_dictionary] reads,
 ## so they are also the worked example of a theme file.
 const STOCK: Array[Dictionary] = [
+	{
+		# The in-game console's look (GameSpice Console, GSUiTheme.console()): near-black
+		# panel, hairline white edges, a sky-blue accent, level colours from its log tags.
+		"id": "console", "name": "Console",
+		"backdrop": [0.0, 0.0, 0.0, 0.5], "surface": [0.055, 0.062, 0.078, 0.94],
+		"sidebar": [0.045, 0.05, 0.065, 1.0], "card": [0, 0, 0, 0.28],
+		"card_hover": [1, 1, 1, 0.07], "line": [1, 1, 1, 0.07],
+		"text": [0.93, 0.95, 0.98], "muted": [0.62, 0.67, 0.75], "dim": [0.553, 0.596, 0.671],
+		"accent": [0.36, 0.78, 1.0], "accent_deep": [0.2, 0.55, 0.85],
+		"warn": "#ffc857", "danger": "#ff7a7a",
+		"keycap": [0.11, 0.125, 0.16], "keycap_edge": [1, 1, 1, 0.12],
+		"hud_plate": [0.055, 0.062, 0.078, 0.8], "hud_text": [0.93, 0.95, 0.98], "hud_detail": [0.62, 0.67, 0.75],
+		"hud_ahead": [0.42, 0.9, 0.55], "hud_behind": "#ff7a7a",
+		"hud_edge": [1, 1, 1, 0.12], "hud_ink": [0, 0, 0, 0.9], "hud_highlight": "#ffc857",
+		"hud_keycap": [0.11, 0.125, 0.16, 0.96], "hud_keycap_text": [0.93, 0.95, 0.98],
+		"hud_keycap_edge": [0.36, 0.78, 1.0, 0.5], "hud_team_fill": 0.35, "ghost": 1.0,
+	},
 	{
 		"id": "midnight", "name": "Midnight",
 		"backdrop": [0.02, 0.03, 0.05, 0.62], "surface": [0.075, 0.085, 0.115, 0.97],
@@ -310,7 +327,7 @@ func size() -> int:
 
 
 func default_id() -> StringName:
-	return _palettes[0].id if not _palettes.is_empty() else &"midnight"
+	return _palettes[0].id if not _palettes.is_empty() else &"console"
 
 
 func describe() -> Dictionary:

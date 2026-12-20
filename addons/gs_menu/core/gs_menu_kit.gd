@@ -26,6 +26,14 @@ var size_body: int = 15
 var size_small: int = 13
 
 var _bold: Font = null
+var _mono: Font = null
+
+## Faces for a number-heavy table, tried in order, when the theme is the console look ([member GSMenuPalette.ghost]).
+const MONO_FACES: PackedStringArray = ["JetBrains Mono", "Fira Code", "Cascadia Mono", "Consolas", "DejaVu Sans Mono", "Menlo", "monospace"]
+
+## The corner of a ghost button and a field, and of a solid button, in the console look.
+const GHOST_RADIUS := 6
+const PILL_RADIUS := 14
 
 
 ## Smallest height of a button or row, set by the menu on a touch screen; 0 leaves the desktop sizes.
@@ -50,6 +58,24 @@ func with_palette(p: GSMenuPalette) -> GSMenuKit:
 	k.size_body = size_body
 	k.size_small = size_small
 	return k
+
+
+## Whether the palette is the console's flat look. See [member GSMenuPalette.ghost].
+func ghost() -> bool:
+	return palette.is_ghost()
+
+
+## The table face: a monospace system font in the console look, the kit's own face otherwise.
+## One object, made on first use.
+func table_font() -> Font:
+	if not ghost():
+		return base_font()
+	if _mono == null:
+		var f := SystemFont.new()
+		f.font_names = MONO_FACES
+		f.fallbacks = [base_font()]  # perf-lint: allow alloc made once, cached in _mono
+		_mono = f
+	return _mono
 
 
 func base_font() -> Font:
@@ -89,6 +115,12 @@ func box(
 ## The big card a menu sits on: rounded, bordered faintly, and lifted off the game by a soft
 ## shadow rather than by a heavy outline.
 func surface_box() -> StyleBoxFlat:
+	if ghost():
+		var g := box(palette.surface, radius, palette.line, 1)
+		g.border_width_bottom = 2
+		g.shadow_color = Color(0, 0, 0, 0.45)
+		g.shadow_size = 18
+		return g
 	var s := box(palette.surface, radius + 4, palette.line, 1)
 	s.shadow_color = Color(0, 0, 0, 0.45)
 	s.shadow_size = 28
@@ -154,6 +186,8 @@ func theme() -> Theme:
 	t.set_color(&"font_hover_pressed_color", &"Button", p.accent)
 	t.set_color(&"font_focus_color", &"Button", p.text)
 	t.set_color(&"font_disabled_color", &"Button", p.dim)
+	if ghost():
+		_ghost_buttons(t)
 
 	# A select box looks like a button with a caret: a well on a dark surface and a raised
 	# field on a light one, because a dark wash over a light card reads as disabled.
@@ -175,6 +209,8 @@ func theme() -> Theme:
 	t.set_stylebox(&"normal", &"LineEdit", box(field, radius_small, p.line, 1, field_pad))
 	t.set_stylebox(&"focus", &"LineEdit", focus_ring())
 	t.set_stylebox(&"read_only", &"LineEdit", box(Color(p.text, 0.015), radius_small, p.line, 1, field_pad))
+	if ghost():
+		_ghost_fields(t, field_pad)
 	t.set_color(&"font_color", &"LineEdit", p.text)
 	t.set_color(&"font_placeholder_color", &"LineEdit", p.dim)
 	t.set_color(&"caret_color", &"LineEdit", p.accent)
@@ -213,9 +249,43 @@ func theme() -> Theme:
 	t.set_stylebox(&"separator", &"HSeparator", box(p.line, 0))
 	t.set_constant(&"separation", &"HSeparator", 1)
 
+	_tooltip(t)
+	return t
+
+
+func _tooltip(t: Theme) -> void:
+	var p := palette
 	t.set_color(&"font_color", &"TooltipLabel", p.text)
 	t.set_stylebox(&"panel", &"TooltipPanel", box(Color(p.surface, 0.98), 8, Color(p.text, 0.1), 1, Vector4(10, 6, 10, 6)))
-	return t
+
+
+## The console's buttons: no fill or edge until hovered, a wash of the accent pressed, muted text that lights on hover.
+func _ghost_buttons(t: Theme) -> void:
+	var p := palette
+	var pad := Vector4(10, 4, 10, 4)
+	var none := Color(0, 0, 0, 0)
+	t.set_stylebox(&"normal", &"Button", box(none, GHOST_RADIUS, none, 1, pad))
+	t.set_stylebox(&"hover", &"Button", box(p.card_hover, GHOST_RADIUS, none, 1, pad))
+	t.set_stylebox(&"pressed", &"Button", box(Color(p.accent, 0.2), GHOST_RADIUS, Color(p.accent, 0.45), 1, pad))
+	t.set_stylebox(&"hover_pressed", &"Button", box(Color(p.accent, 0.28), GHOST_RADIUS, Color(p.accent, 0.55), 1, pad))
+	t.set_stylebox(&"disabled", &"Button", box(none, GHOST_RADIUS, none, 1, pad))
+	t.set_stylebox(&"focus", &"Button", box(none, GHOST_RADIUS, Color(p.accent, 0.5), 1))
+	t.set_color(&"font_color", &"Button", p.muted)
+	t.set_color(&"font_hover_color", &"Button", p.text)
+	t.set_color(&"font_focus_color", &"Button", p.text)
+	t.set_color(&"font_hover_pressed_color", &"Button", p.accent.lightened(0.2))
+	for state in [&"normal", &"hover", &"pressed", &"disabled", &"focus", &"hover_pressed"]:
+		t.set_stylebox(state, &"OptionButton", t.get_stylebox(state, &"Button"))
+
+
+## The console's input boxes: a dark well, a hairline edge, the accent on focus.
+func _ghost_fields(t: Theme, pad: Vector4) -> void:
+	var p := palette
+	var well := Color(0, 0, 0, 0.28)
+	for type in [&"OptionButton", &"LineEdit"]:
+		t.set_stylebox(&"normal", type, box(well, GHOST_RADIUS, Color(1, 1, 1, 0.08), 1, pad))
+	t.set_stylebox(&"hover", &"OptionButton", box(Color(0, 0, 0, 0.38), GHOST_RADIUS, Color(1, 1, 1, 0.14), 1, pad))
+	t.set_stylebox(&"focus", &"LineEdit", box(well, GHOST_RADIUS, Color(p.accent, 0.7), 1, pad))
 
 
 ## A filled, anti-aliased circle, for a slider's grabber.
@@ -285,8 +355,10 @@ func primary_button(text: String) -> Button:
 	b.custom_minimum_size = Vector2(0, maxi(42, touch_target))
 	var pad := Vector4(16, 10, 16, 10)
 	var none := Color(0, 0, 0, 0)
-	var normal := box(p.accent_deep, radius_small, none, 0, pad)
-	var hover := box(p.accent_deep.lightened(0.12), radius_small, none, 0, pad)
+	var r := PILL_RADIUS if ghost() else radius_small
+	var base := Color(p.accent, 0.92) if ghost() else p.accent_deep
+	var normal := box(base, r, none, 0, pad)
+	var hover := box(base.lightened(0.15 if ghost() else 0.12), r, none, 0, pad)
 	# The glow is a shadow in the accent, so a flat theme (glow 0) draws exactly what it did.
 	for pair in [[normal, 0.32], [hover, 0.5]]:
 		var s: StyleBoxFlat = pair[0]
@@ -295,9 +367,9 @@ func primary_button(text: String) -> Button:
 		s.shadow_offset = Vector2(0, roundi(3.0 * p.glow))
 	b.add_theme_stylebox_override(&"normal", normal)
 	b.add_theme_stylebox_override(&"hover", hover)
-	b.add_theme_stylebox_override(&"pressed", box(p.accent, radius_small, none, 0, pad))
+	b.add_theme_stylebox_override(&"pressed", box(p.accent.darkened(0.15) if ghost() else p.accent, r, none, 0, pad))
 	b.add_theme_stylebox_override(&"focus", focus_ring(0.8))
-	var ink := GSMenuPalette.ink_on(p.accent_deep)
+	var ink := Color(0.04, 0.07, 0.1) if ghost() else GSMenuPalette.ink_on(p.accent_deep)
 	b.add_theme_color_override(&"font_color", ink)
 	b.add_theme_color_override(&"font_hover_color", ink)
 	b.add_theme_color_override(&"font_pressed_color", GSMenuPalette.ink_on(p.accent))
@@ -313,9 +385,10 @@ func secondary_button(text: String) -> Button:
 	b.text = text
 	b.custom_minimum_size = Vector2(0, maxi(42, touch_target))
 	var pad := Vector4(16, 10, 16, 10)
-	b.add_theme_stylebox_override(&"normal", box(p.card, radius_small, p.line, 1, pad))
-	b.add_theme_stylebox_override(&"hover", box(p.card_hover, radius_small, p.accent, 1, pad))
-	b.add_theme_stylebox_override(&"pressed", box(p.accent_wash(), radius_small, p.accent, 1, pad))
+	var rs := GHOST_RADIUS if ghost() else radius_small
+	b.add_theme_stylebox_override(&"normal", box(Color(0, 0, 0, 0) if ghost() else p.card, rs, p.line, 1, pad))
+	b.add_theme_stylebox_override(&"hover", box(p.card_hover, rs, p.accent, 1, pad))
+	b.add_theme_stylebox_override(&"pressed", box(p.accent_wash(), rs, p.accent, 1, pad))
 	b.add_theme_stylebox_override(&"focus", focus_ring(0.8))
 	for c in [&"font_color", &"font_hover_color", &"font_pressed_color", &"font_focus_color"]:
 		b.add_theme_color_override(c, p.text)

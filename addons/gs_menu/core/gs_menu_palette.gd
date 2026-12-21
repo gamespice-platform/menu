@@ -78,8 +78,6 @@ extends Resource
 @export_range(0.0, 1.0, 0.01) var dense: float = 0.0
 ## The whole menu in a monospace face (a game's own [member GSMenuKit.font] still wins).
 @export_range(0.0, 1.0, 0.01) var mono: float = 0.0
-## The Escape menu hangs from the top edge of the screen, square on top.
-@export_range(0.0, 1.0, 0.01) var dock_top: float = 0.0
 ## Corner radius of the window in pixels; -1 keeps the kit's own.
 @export_range(-1.0, 32.0, 1.0) var corner: float = -1.0
 
@@ -99,7 +97,7 @@ const FIELDS: Array[StringName] = [
 ]
 
 ## The non-colour numbers a theme holds, read and written beside [constant FIELDS].
-const NUMBERS: Array[StringName] = [&"hud_team_fill", &"glow", &"ghost", &"header_bar", &"dense", &"mono", &"dock_top", &"corner"]
+const NUMBERS: Array[StringName] = [&"hud_team_fill", &"glow", &"ghost", &"header_bar", &"dense", &"mono", &"corner"]
 
 ## The numbers in [constant NUMBERS] that are pixels (-1 to 32) rather than 0 to 1.
 const PIXELS: Array[StringName] = [&"corner"]

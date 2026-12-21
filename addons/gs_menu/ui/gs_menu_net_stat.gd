@@ -88,6 +88,10 @@ const PAD := 10.0
 const STRIP_H := 30.0
 const GAP := 6.0
 
+## HUD chips no overlay may cover, and the overlays that move for them.
+static var _chips: Array[Control] = []
+static var _overlays: Array[GSMenuNetStat] = []
+
 ## The width a bar is drawn at: the whole step when solid, so neighbours touch.
 func bar_w() -> float:
 	return BAR_W + BAR_GAP if style == &"solid" else BAR_W
@@ -146,10 +150,12 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	_overlays.erase(self)
 	frames.stop()
 
 
 func _enter_tree() -> void:
+	_overlays.append(self)
 	_sync_clock()
 
 
@@ -164,6 +170,33 @@ func _sync_clock() -> void:
 func _on_frame(wall_us: int, physics_us: int, script_us: int, render_us: int, _steps: int) -> void:
 	if wall_us > _bucket_worst[0]:
 		_bucket_worst = PackedInt32Array([wall_us, physics_us, script_us, render_us])
+
+
+## Adds [param chip], a HUD control, under [param host] and keeps every overlay off it: one
+## in its corner starts past it. Held whether or not it shows, so the panel never jumps.
+static func add_chip(host: Node, chip: Control) -> void:
+	host.add_child(chip)
+	_chips = _chips.filter(func(c: Variant) -> bool: return is_instance_valid(c))
+	_chips.append(chip)
+	chip.item_rect_changed.connect(GSMenuNetStat._relayout_all)
+	_relayout_all()
+
+
+static func _relayout_all() -> void:
+	for overlay in _overlays:
+		overlay._relayout()
+
+
+## [param rect], in viewport coordinates, moved past whichever chips it would cover.
+func _clear_of_chips(rect: Rect2, upward: bool) -> Rect2:
+	for c: Variant in _chips:
+		if not is_instance_valid(c) or (c as Control).is_queued_for_deletion() \
+				or not (c as Control).is_inside_tree() or (c as Control).get_viewport() != get_viewport():
+			continue
+		var taken := (c as Control).get_global_rect().grow(GAP)
+		if rect.intersects(taken):
+			rect.position.y = taken.position.y - rect.size.y if upward else taken.end.y
+	return rect
 
 
 ## The overlay on a layer of its own (120: over the HUD and menu, under the console) under [param host], following the `net_stat*` [param settings], for a game with no [GSMenu].
@@ -518,6 +551,11 @@ func _relayout() -> void:
 	offset_right = offset_left + w
 	# A top corner sits under the row the frame counter and most status lines use.
 	offset_top = -h - margin.y if bottom else margin.y + 30.0
+	if is_inside_tree():
+		var view := get_viewport_rect().size
+		var origin := Vector2(view.x if right else 0.0, view.y if bottom else 0.0)
+		var at := Rect2(origin + Vector2(offset_left, offset_top), Vector2(w, h))
+		offset_top = _clear_of_chips(at, bottom).position.y - origin.y
 	offset_bottom = offset_top + h
 	_capacity = maxi(8, int((w - PAD * 2.0 - gutter()) / (BAR_W + BAR_GAP)))
 	queue_redraw()

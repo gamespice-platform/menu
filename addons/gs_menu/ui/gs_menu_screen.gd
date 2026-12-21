@@ -103,16 +103,13 @@ func _build() -> void:
 	theme = kit.theme()
 	add_child(kit.backdrop())
 
-	_narrow = config.touch_ui() and get_viewport_rect().size.x < 600.0
-	var docked := kit.palette.dock_top >= 0.5 and not _narrow
-	var centre: Container = VBoxContainer.new() if docked else CenterContainer.new()
+	_narrow = _wants_narrow(get_viewport_rect().size.x)
+	var centre := CenterContainer.new()
 	GSMenuKit.fill_parent(centre)
 	add_child(centre)
 
 	_window = PanelContainer.new()
-	_window.add_theme_stylebox_override(&"panel", kit.surface_box(docked))
-	if docked:
-		_window.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_window.add_theme_stylebox_override(&"panel", kit.surface_box())
 	centre.add_child(_window)
 
 	var stacked := _narrow or kit.header_bar()
@@ -200,7 +197,7 @@ func _fit() -> void:
 		return
 	var view := get_viewport_rect().size
 	# A phone turned on its side changes layout: rebuild rather than leave the portrait one overflowing.
-	if _built and (config.touch_ui() and view.x < 600.0) != _narrow:
+	if _built and _wants_narrow(view.x) != _narrow:
 		restyle(kit)
 		return
 	var m := float(config.window_margin) * 2.0
@@ -208,6 +205,13 @@ func _fit() -> void:
 		clampf(view.x - m, 320.0, float(config.window_max_width)),
 		clampf(view.y - m, 300.0, float(config.window_max_height))
 	)
+
+
+## A phone held upright stacks, and so does a window where the sidebar and a row do not fit side by side.
+func _wants_narrow(width: float) -> bool:
+	if config.touch_ui():
+		return width < 600.0
+	return width < 800.0 and not kit.header_bar()
 
 
 func _sidebar() -> Control:
@@ -256,10 +260,10 @@ func _sidebar() -> Control:
 	_resume = kit.primary_button("Resume")
 	_resume.name = "Resume"
 	_resume.pressed.connect(close)
-	_resume.visible = not _narrow
+	_resume.visible = not (_narrow and config.touch_ui())
 	col.add_child(_resume)
 	var under_resume := GSMenuKit.gap(10)
-	under_resume.visible = not _narrow
+	under_resume.visible = _resume.visible
 	col.add_child(under_resume)
 
 	var tabs: Container = HFlowContainer.new() if _narrow else VBoxContainer.new()

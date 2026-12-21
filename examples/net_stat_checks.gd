@@ -52,6 +52,7 @@ static func run(host: Selftest) -> void:
 	host._free_menu(menu)
 
 	await host._test_net_stat_own()
+	await _clear_of_hint(host)
 	await _themes(host)
 
 
@@ -226,3 +227,29 @@ static func _prediction(host: Selftest, ns: GSMenuNetStat) -> void:
 	var px := int(ns.describe()["pixels_3d"])
 	var win := host.get_window().size
 	host._check(px == win.x * win.y, "the 3D pixel count is the window's device pixels at scale 1 (%d)" % px)
+
+
+## The graph never covers the Help hint, in any theme, at either size or corner.
+static func _clear_of_hint(host: Selftest) -> void:
+	for corner: StringName in [&"top_right", &"top_left", &"bottom_right", &"bottom_left"]:
+		var config := GSMenuConfig.new()
+		config.help_hint = corner
+		var menu := host._menu(GSMenuStock.DEFAULT_GROUPS, config)
+		var st := menu.settings
+		var _p := st.set_value(&"net_stat_position", String(corner))
+		var _n := st.set_value(&"net_stat", 3)
+		var followed := GSMenuNetStat.follow(host, st)
+		var covered := PackedStringArray()
+		for id in GSMenuThemes.stock().ids():
+			var _t := st.set_value(&"ui_theme", String(id))
+			await host.get_tree().process_frame
+			await host.get_tree().process_frame
+			var chip := menu.help_hint.get_global_rect()
+			for graph: GSMenuNetStat in [menu.net_stat, followed]:
+				if not chip.has_area() or graph.get_global_rect().intersects(chip):
+					covered.append("%s %s / %s" % [id, graph.get_global_rect(), chip])
+		host._check(covered.is_empty(), "no theme's graph covers the Help hint at %s %s" % [corner, covered])
+		followed.get_parent().queue_free()
+		host._free_menu(menu)
+		await host.get_tree().process_frame
+

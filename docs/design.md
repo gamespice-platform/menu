@@ -39,7 +39,6 @@ Console is a layout as well as a palette: the in-game console's one toolbar, hai
 | `header_bar` | 1 | the Escape menu's pages and actions are a toolbar of chips, not a sidebar; page, team and scoreboard titles are small capitals |
 | `dense` | 1 | rows on hairlines with a hover wash, no card boxes, 32px rows, small switches, body text one smaller |
 | `mono` | 1 | monospace throughout; `GSMenuKit.font` (a game's face) wins |
-| `dock_top` | 1 | the Escape window hangs from the top edge, square on top (not on a narrow touch screen) |
 | `corner` | 12 | the window's radius in pixels; -1 keeps `GSMenuKit.radius` |
 
 The kit reads them through `header_bar()`, `dense()`, `corner()`, `body_size()` and `card_pad_x()`; a screen asks those, never the theme's id. Node names (`Sidebar`, `Pages`, `Resume`, `Page_*`, `Action_*`, `Body`) are the same in both layouts.

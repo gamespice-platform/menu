@@ -144,27 +144,18 @@ func box(
 
 ## The big card a menu sits on: rounded, bordered faintly, and lifted off the game by a soft
 ## shadow rather than by a heavy outline.
-func surface_box(docked: bool = false) -> StyleBoxFlat:
+func surface_box() -> StyleBoxFlat:
 	var s: StyleBoxFlat = null
 	if ghost():
 		s = box(palette.surface, corner(), palette.line, 1)
 		s.border_width_bottom = 2
 		s.shadow_color = Color(0, 0, 0, 0.45)
 		s.shadow_size = 18
-		return _dock(s, docked)
+		return s
 	s = box(palette.surface, corner() + 4, palette.line, 1)
 	s.shadow_color = Color(0, 0, 0, 0.45)
 	s.shadow_size = 28
 	s.shadow_offset = Vector2(0, 10)
-	return _dock(s, docked)
-
-
-## Squares off the top of a window that hangs from the screen's edge.
-func _dock(s: StyleBoxFlat, docked: bool) -> StyleBoxFlat:
-	if docked:
-		s.corner_radius_top_left = 0
-		s.corner_radius_top_right = 0
-		s.border_width_top = 0
 	return s
 
 

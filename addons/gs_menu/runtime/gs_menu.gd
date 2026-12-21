@@ -310,7 +310,7 @@ func _build_help_hint() -> void:
 	help_hint.offset_right = x
 	help_hint.offset_top = y
 	help_hint.offset_bottom = y
-	add_child(help_hint)
+	GSMenuNetStat.add_chip(self, help_hint)
 	_refresh_help_hint()
 
 
@@ -338,7 +338,7 @@ func _build_menu_button() -> void:
 	menu_button.offset_top = y
 	menu_button.offset_bottom = y
 	menu_button.pressed.connect(open)
-	add_child(menu_button)
+	GSMenuNetStat.add_chip(self, menu_button)
 
 
 ## The hint's key as bound now, and whether it shows: not while anything is open, not when

@@ -49,6 +49,7 @@ func _run() -> void:
 	_test_team_menu_unwired()
 	await _test_hud_follows()
 	_test_moved_defaults()
+	_test_theme_default_migration()
 	await load("res://examples/wheel_checks.gd").run(self)
 	await load("res://examples/scoreboard_scroll_checks.gd").run(self)
 	await load("res://examples/scoreboard_flow_checks.gd").run(self)
@@ -262,6 +263,8 @@ func _test_stock() -> void:
 						unknown.append(String(r.key))
 	# Its switches are the live board's columns, one per column, so no single row names it.
 	seen[GSMenuScoreboard.SETTING] = true
+	# A bookkeeping flag for the theme migration, not a preference.
+	seen[GSMenuStock.THEME_DEFAULT_KEY] = true
 	for key in all.keys():
 		if not seen.has(key):
 			rowless.append(String(key))
@@ -1025,6 +1028,24 @@ func _old_document_manager(schema: GSSettingsSchema, values: Dictionary) -> GSSe
 	add_child(m)
 	var _res := m.setup()
 	return m
+
+
+func _test_theme_default_migration() -> void:
+	_section("A saved Midnight is moved to the Console default once")
+	var themes := GSMenuThemes.stock()
+	var s := GSMenuStock.declare(GSSettingsSchema.new())
+	var m := _old_document_manager(s, {"ui_theme": "midnight"})
+	_check(m.get_string(&"ui_theme") == "midnight", "the old document holds Midnight")
+	_check(GSMenuStock.migrate_theme_default(m, themes), "the migration moves it")
+	_check(m.get_string(&"ui_theme") == String(themes.default_id()) and themes.default_id() == &"console", "to Console, the default")
+	var _pick := m.set_value(&"ui_theme", &"midnight")
+	_check(not GSMenuStock.migrate_theme_default(m, themes) and m.get_string(&"ui_theme") == "midnight", "a later explicit Midnight is kept")
+	m.queue_free()
+	var s2 := GSMenuStock.declare(GSSettingsSchema.new())
+	var m2 := _old_document_manager(s2, {"ui_theme": "paper"})
+	_check(not GSMenuStock.migrate_theme_default(m2, themes) and m2.get_string(&"ui_theme") == "paper", "another saved theme is kept")
+	_check(m2.get_int(GSMenuStock.THEME_DEFAULT_KEY) == GSMenuStock.THEME_DEFAULT_VERSION, "and the player is marked as checked")
+	m2.queue_free()
 
 
 func _medkit_keys() -> GSMenuBindings:

@@ -34,7 +34,7 @@ const APPLIES: Array[StringName] = [
 ]
 const APPLIED_BY_MENU: Array[StringName] = [
 	&"ui_theme", &"hud_scale", &"show_fps", &"net_stat", &"net_stat_height", &"net_stat_position", &"net_stat_style",
-	&"scoreboard_hidden",
+	&"scoreboard_hidden", &"ui_theme_default_version",
 ]
 
 ## Stock keys only the game can apply, through [method on]. See the class note.

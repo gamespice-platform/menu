@@ -60,7 +60,7 @@ const KEYS := {
 	],
 	GROUP_CONTROLS: [&"sensitivity", &"invert_mouse"],
 	GROUP_COMFORT: [&"shake_scale", &"allow_flashes", &"reduce_motion"],
-	GROUP_INTERFACE: [&"ui_theme", &"hud_scale", &"show_fps", &"net_stat", &"net_stat_height", &"net_stat_position", &"net_stat_style", &"scoreboard_hidden"],
+	GROUP_INTERFACE: [&"ui_theme", &"ui_theme_default_version", &"hud_scale", &"show_fps", &"net_stat", &"net_stat_height", &"net_stat_position", &"net_stat_style", &"scoreboard_hidden"],
 	GROUP_CHAT: [&"chat_window"],
 	GROUP_VOICE: [&"voice_mode", &"voice_input_device"],
 	GROUP_VIEWMODEL: [&"viewmodel_fov"],
@@ -137,6 +137,9 @@ static func _declare(schema: GSSettingsSchema, groups: Array[StringName], themes
 			.with_description("The colours of the menus and the HUD."))
 		# ACCOUNT, for the theme's reason. 0.7 to 1.4: below that the words are dust, above it
 		# the pieces of a 1280x720 HUD run into each other.
+		# ACCOUNT. Which default the saved `ui_theme` was last judged against; see [method migrate_theme_default].
+		_add(schema, GSSettingsDef.integer(THEME_DEFAULT_KEY, 0, 0, 1000, &"hud").with_scope(account)
+			.with_description("Internal: the theme default this player's saved theme was checked against."))
 		_add(schema, GSSettingsDef.number(&"hud_scale", 1.0, 0.7, 1.4, &"hud", 0.05)
 			.with_scope(account)
 			.with_description("How large the HUD is drawn."))
@@ -254,6 +257,34 @@ static func _add(schema: GSSettingsSchema, def: GSSettingsDef) -> void:
 
 ## A settings manager over [param schema], stored under [param directory], namespaced as [param app] with ACCOUNT settings under `tmc_account`.
 ## Not set up: the caller adds it to the tree and calls `setup()`. Not registered as a service, since a server and a client in one process hold two.
+## The setting that records which [constant THEME_DEFAULT_VERSION] a player's saved theme was settled under.
+const THEME_DEFAULT_KEY := &"ui_theme_default_version"
+## Bump when the stock default theme moves again. 1: the default moved from Midnight to Console.
+const THEME_DEFAULT_VERSION := 1
+## The default theme ids earlier versions replaced: a saved one of these was a default nobody chose.
+const THEME_OLD_DEFAULTS: Array[String] = ["midnight"]
+
+
+## One-time move of a saved theme that is the old default onto the current one.
+## The document stores every value, so a saved "midnight" cannot be told from a choice, and the
+## account copy beats the document's own default tracking; a player who never opened the Theme row
+## would stay on Midnight for ever. Each player is checked once per [constant THEME_DEFAULT_VERSION]
+## (the flag is an account setting), and a theme picked afterwards is kept. Returns true when it moved the theme.
+static func migrate_theme_default(m: GSSettingsManager, themes: GSMenuThemes = null) -> bool:
+	if m == null or m.schema == null or not m.schema.has(THEME_DEFAULT_KEY) or not m.schema.has(&"ui_theme"):
+		return false
+	if m.get_int(THEME_DEFAULT_KEY, 0) >= THEME_DEFAULT_VERSION:
+		return false
+	var t := themes if themes != null else GSMenuThemes.stock()
+	var moved := false
+	var saved := m.get_string(&"ui_theme", String(t.default_id()))
+	if saved != String(t.default_id()) and THEME_OLD_DEFAULTS.has(saved):
+		var _r := m.set_value(&"ui_theme", t.default_id(), &"migration")
+		moved = true
+	var _f := m.set_value(THEME_DEFAULT_KEY, THEME_DEFAULT_VERSION, &"migration")
+	return moved
+
+
 static func manager(
 	schema: GSSettingsSchema, directory: String, app: StringName,
 	shared: StringName = &"tmc_account", store: GSSettingsStore = null

@@ -81,6 +81,8 @@ func setup(store: GSSettingsStore = null, with_menu: bool = true) -> GSResult:
 	if not loaded.ok:
 		return loaded.wrap("the player's settings")
 
+	var _moved := GSMenuStock.migrate_theme_default(settings, themes)
+
 	applier = GSMenuApplier.new()
 	applier.name = "Applier"
 	applier.settings = settings

@@ -139,11 +139,6 @@ var _recapture_frames := 0
 var _capture_at_msec := 0
 var _was_captured := false
 var _lock_lost_msec := 0
-
-## A browser refuses a pointer lock requested right after the user left it (Escape): Chrome
-## throws "SecurityError: Pointer lock cannot be acquired immediately after the user has
-## exited the lock" as an uncaught promise rejection. It allows it again after about 1.25 s.
-const LOCK_COOLDOWN_MSEC := 1300
 var _rules := GSMenuRules.new(self)
 var _ready_done := false
 ## The HUDs [method follow_hud] keeps in the theme and at the player's size.
@@ -739,7 +734,7 @@ func _on_closed() -> void:
 		return
 	if manage_pointer:
 		var now := Time.get_ticks_msec()
-		var wait := lock_wait_msec(GSPlatform.is_web(), maxi(_opened_msec, _lock_lost_msec), now)
+		var wait := GSMenuPointerLock.wait_msec(GSPlatform.is_web(), maxi(_opened_msec, _lock_lost_msec), now)
 		if wait > 0:
 			_capture_at_msec = now + wait
 		else:
@@ -752,13 +747,6 @@ func _capture_pointer_now() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	if GSPlatform.is_web():
 		_recapture_frames = 12
-
-
-## Milliseconds a browser still refuses a pointer lock requested at `now`, when the user left the lock (or the menu opened by Escape) at `since_msec`; 0 off the web or once the cooldown has passed.
-static func lock_wait_msec(web: bool, since_msec: int, now: int) -> int:
-	if not web or since_msec <= 0:
-		return 0
-	return maxi(0, LOCK_COOLDOWN_MSEC - (now - since_msec))
 
 
 func _notify() -> void:

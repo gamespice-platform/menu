@@ -8,9 +8,13 @@ class FakeWorkbench extends Node:
 	var opened := 0
 	var ran: Array = []
 	var http := false
+	var granted := true
 
 	func usable() -> bool:
-		return true
+		return granted
+
+	func denied_reason() -> String:
+		return "" if granted else "The server has not granted you the workbench (needs an admin account)."
 
 	func open() -> void:
 		opened += 1
@@ -28,6 +32,9 @@ class FakeEditor extends Node:
 
 	func may_edit() -> bool:
 		return allowed
+
+	func refuse_reason() -> String:
+		return "" if allowed else "Map editing needs an admin account on this server."
 
 	func toggle() -> void:
 		toggled += 1
@@ -67,8 +74,15 @@ static func run(host: Selftest) -> void:
 	host._check(ed_row.is_shown(null), "the map editor button appears with an editor the player may use")
 	ed_row.on_press.call()
 	host._check(ed.toggled == 1, "and toggles it")
+	host._check(open_row.is_enabled() and ed_row.is_enabled() and ed_row.text_under() == ed_row.description, "both are enabled with their own text for a player who may use them")
 	ed.allowed = false
-	host._check(not ed_row.is_shown(null), "an editor the player may not use gets no button")
+	host._check(ed_row.is_shown(null) and not ed_row.is_enabled() and ed_row.text_under().contains("admin"), "an editor the player may not use keeps its button, disabled, with the reason")
+	ed_row.on_press.call()
+	host._check(ed.toggled == 1 and menu.toast_text().contains("admin"), "pressing it anyway toasts the reason and opens nothing")
+	wb.granted = false
+	host._check(page.is_shown() and open_row.is_shown(null) and not open_row.is_enabled() and open_row.text_under().contains("not granted"), "an online non-admin still sees the Workbench button, disabled, with the server's refusal")
+	open_row.on_press.call()
+	host._check(wb.opened == 1, "and pressing it opens nothing")
 	wb.free()
 	ed.free()
 	host._check(not page.is_shown(), "the page goes with them")

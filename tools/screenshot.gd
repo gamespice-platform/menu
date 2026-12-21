@@ -29,6 +29,7 @@ func _run() -> void:
 	for page in [&"general", &"gameplay", &"video", &"audio", &"controls", &"advanced"]:
 		menu.open(page)
 		await _shot("menu_%s" % page)
+	await _server_shots(menu)
 
 	for theme_id in [&"ember", &"violet", &"classic", &"paper", &"contrast"]:
 		var _t := settings.set_value(&"ui_theme", theme_id)
@@ -109,6 +110,24 @@ func _run() -> void:
 
 	settings.reset_all()
 	quit(0)
+
+
+## The Server page for an online player who is not an admin: both buttons there, greyed, with the reason.
+func _server_shots(menu: GSMenu) -> void:
+	var checks: GDScript = load("res://examples/server_page_checks.gd")
+	var wb: Node = (checks.get(&"FakeWorkbench") as GDScript).new()
+	wb.set(&"granted", false)
+	wb.add_to_group(GSMenuServer.WORKBENCH_GROUP)
+	root.add_child(wb)
+	var ed: Node = (checks.get(&"FakeEditor") as GDScript).new()
+	ed.set(&"allowed", false)
+	ed.add_to_group(GSMenuServer.MAP_EDIT_GROUP)
+	root.add_child(ed)
+	menu.open(&"server")
+	await _shot("menu_server_refused")
+	menu.close()
+	wb.free()
+	ed.free()
 
 
 func _loadout_shots(menu: GSMenu, settings: GSSettingsManager) -> void:

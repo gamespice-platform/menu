@@ -79,6 +79,9 @@ static var STOCK_CHANNEL_COLOURS: Array[Color] = [
 ## The column left of the graphs that holds their names and scales.
 const GUTTER := 50.0
 
+## What a theme's font is measured by against the engine's own, to make room for a wider one.
+const WIDTH_SAMPLE := "0123456789 ms/s"
+
 const BAR_W := 3.0
 const BAR_GAP := 1.0
 const PAD := 10.0
@@ -118,7 +121,12 @@ var _bucket_due := 0
 var _bucket_worst := PackedInt32Array([0, 0, 0, 0])
 ## [usec, perf_counters()] per bucket, to difference over the last second.
 var _net_marks: Array = []
-var _plate: StyleBoxFlat = null
+## Drawn with when no [member kit] was given: made once, so the painter's colour cache holds.
+var _stock_palette: GSMenuPalette = null
+## The catalogue [method follow] reads `ui_theme` against; null when the host passed a kit.
+var _shrink := 0
+var _widen := 1.0
+var _themes: GSMenuThemes = null
 
 # The figures under the graph, recomputed once per bucket rather than once per frame,
 # so the text holds still long enough to be read.
@@ -158,20 +166,23 @@ func _on_frame(wall_us: int, physics_us: int, script_us: int, render_us: int, _s
 		_bucket_worst = PackedInt32Array([wall_us, physics_us, script_us, render_us])
 
 
-## The overlay on a layer of its own under [param host], following the three `net_stat*` settings of [param settings], for a game with no [GSMenu].
-## Declare the settings with [method GSMenuStock.declare_net_stat] first. Layer 120: over a HUD and the menu (110),
-## under the console (128).
+## The overlay on a layer of its own (120: over the HUD and menu, under the console) under [param host], following the `net_stat*` [param settings], for a game with no [GSMenu].
+## Drawn in [param p_kit]; without one, in the theme `ui_theme` names (the default where undeclared), changing with it.
+## Declare the settings with [method GSMenuStock.declare_net_stat] first.
 static func follow(host: Node, settings: GSSettingsManager, layer: int = 120, p_kit: GSMenuKit = null) -> GSMenuNetStat:
 	var canvas := CanvasLayer.new()
 	canvas.name = "NetStatLayer"
 	canvas.layer = layer
 	host.add_child(canvas)
 	var overlay := GSMenuNetStat.new()
-	overlay.kit = p_kit if p_kit != null else GSMenuKit.new(GSMenuPalette.new())
+	overlay.kit = p_kit
 	canvas.add_child(overlay)
 	var _level := overlay.read_settings(settings)
+	overlay._followed = settings
+	if p_kit == null:
+		overlay._themes = GSMenuConfig.new().make_themes()
+		overlay._follow_theme()
 	if settings != null:
-		overlay._followed = settings
 		# A method, not a lambda capturing the overlay: a host may free the overlay before
 		# its settings, and an engine-owned connection to a method goes with the object,
 		# where a lambda's capture is left pointing at nothing and errors on the next change.
@@ -185,6 +196,15 @@ var _followed: GSSettingsManager = null
 func _on_followed_changed(key: StringName, _value: Variant, _why: StringName) -> void:
 	if String(key).begins_with("net_stat"):
 		var _l := read_settings(_followed)
+	elif key == &"ui_theme" and _themes != null:
+		_follow_theme()
+
+
+func _follow_theme() -> void:
+	var id := _themes.default_id()
+	if _followed != null and _followed.schema != null and _followed.schema.has(&"ui_theme"):
+		id = _followed.get_string(&"ui_theme", String(id))
+	restyle(GSMenuKit.new(_themes.named(id)))  # perf-lint: allow alloc only on a theme change
 
 
 ## Takes level, height and corner from [param settings], each only where its schema
@@ -227,8 +247,8 @@ func sample_source() -> Object:
 ## Redraws in [param p_kit]'s palette.
 func restyle(p_kit: GSMenuKit) -> void:
 	kit = p_kit
-	_plate = null
-	queue_redraw()
+	_painter.forget()
+	_relayout()
 
 
 ## The client's GameSpice Net manager, or null: [member net_source], else the one published in
@@ -433,7 +453,29 @@ func _line_h() -> float:
 
 
 func _font_size() -> int:
-	return kit.size_small if kit != null else 13
+	return (kit.size_small if kit != null else 13) - _shrink
+
+
+## The gutter, widened with the panel for a wide font.
+func gutter() -> float:
+	return GUTTER * _widen
+
+
+## A monospace theme's text runs about a fifth wider than the engine's font: a point smaller and a wider panel, so every cell still holds its figure and unit.
+func _fit_font() -> void:
+	_shrink = 0
+	_widen = 1.0
+	var fs := _font_size()
+	var plain := ThemeDB.fallback_font.get_string_size(WIDTH_SAMPLE, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var ratio := _font().get_string_size(WIDTH_SAMPLE, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x / maxf(1.0, plain)
+	if ratio > 1.05:
+		_shrink = 1
+		_widen = clampf(ratio * float(fs - 1) / float(fs), 1.0, 1.3)
+
+
+## The title bar's height: a theme with a header bar ([method GSMenuKit.header_bar]) titles the panel like its windows.
+func _head_h() -> float:
+	return _line_h() + GAP if kit != null and kit.header_bar() else 0.0
 
 
 func _text_lines() -> int:
@@ -454,7 +496,7 @@ func _text_lines() -> int:
 func panel_height() -> float:
 	if level == Level.OFF:
 		return 0.0
-	var h := PAD * 2.0 + float(_text_lines()) * _line_h()
+	var h := PAD * 2.0 + _head_h() + float(_text_lines()) * _line_h()
 	if level >= Level.GRAPH:
 		h += float(graph_height) + GAP + 2.0
 	if level >= Level.FULL:
@@ -463,7 +505,8 @@ func panel_height() -> float:
 
 
 func _relayout() -> void:
-	var w := panel_width
+	_fit_font()
+	var w := panel_width * _widen
 	var h := panel_height()
 	var right := corner == &"bottom_right" or corner == &"top_right"
 	var bottom := corner == &"bottom_right" or corner == &"bottom_left"
@@ -476,12 +519,16 @@ func _relayout() -> void:
 	# A top corner sits under the row the frame counter and most status lines use.
 	offset_top = -h - margin.y if bottom else margin.y + 30.0
 	offset_bottom = offset_top + h
-	_capacity = maxi(8, int((w - PAD * 2.0 - GUTTER) / (BAR_W + BAR_GAP)))
+	_capacity = maxi(8, int((w - PAD * 2.0 - gutter()) / (BAR_W + BAR_GAP)))
 	queue_redraw()
 
 
 func _palette() -> GSMenuPalette:
-	return kit.palette if kit != null else GSMenuPalette.new()
+	if kit != null:
+		return kit.palette
+	if _stock_palette == null:
+		_stock_palette = GSMenuPalette.new()
+	return _stock_palette
 
 
 func _font() -> Font:
@@ -489,32 +536,20 @@ func _font() -> Font:
 
 
 ## A channel's colour: the theme's `net_<n>` extra when it names one, else the stock four,
-## which were picked to stay apart on every stock theme's dark HUD plate.
+## which were picked to stay apart on a dark HUD plate, darkened on a light one.
 func channel_colour(ch: int) -> Color:
 	var fallback: Color = STOCK_CHANNEL_COLOURS[ch % STOCK_CHANNEL_COLOURS.size()]
 	if ch >= STOCK_CHANNEL_COLOURS.size():
 		fallback = fallback.lightened(0.35)
-	return _palette().color(StringName("net_%d" % ch), fallback)
+	var p := _palette()
+	if p.hud_plate.get_luminance() > 0.5:
+		fallback = fallback.darkened(0.45)
+	return p.color(StringName("net_%d" % ch), fallback)
 
 
 func _draw() -> void:
-	if level == Level.OFF:
-		return
-	var p := _palette()
-
-	if _plate == null:
-		# Built once per theme ([method restyle] drops it), not once per draw.
-		_plate = StyleBoxFlat.new()
-		# The HUD plate, made nearly solid: this sits over the world and the HUD for minutes
-		# at a time and is read in a glance. At 0.68 a HUD's message feed read straight
-		# through the graph, which is two things in one place and neither legible.
-		_plate.bg_color = Color(p.hud_plate, maxf(p.hud_plate.a, 0.85))
-		_plate.border_color = p.line
-		_plate.set_border_width_all(1)
-		_plate.set_corner_radius_all(kit.radius_small if kit != null else 9)
-	draw_style_box(_plate, Rect2(Vector2.ZERO, size))
-
-	_painter.paint()
+	if level != Level.OFF:
+		_painter.paint()
 
 ## Pixels the 3D world is drawn at: the window in device pixels (a high-density browser canvas is drawn at the device's)
 ## times the 3D scale. A frame whose time is in the wait column with few draws is usually this.

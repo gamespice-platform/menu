@@ -69,6 +69,20 @@ extends Resource
 ## the filled, outlined look every theme before Console has. Only 0 and 1 are meaningful.
 @export_range(0.0, 1.0, 0.01) var ghost: float = 0.0
 
+@export_group("Layout")
+## The console's chrome, one token each, 1 on and 0 the card-and-sidebar layout.
+## header_bar: pages and actions are a toolbar of chips across the top, not a sidebar,
+## and page and scoreboard titles are small accent capitals.
+@export_range(0.0, 1.0, 0.01) var header_bar: float = 0.0
+## Compact rows on hairlines with a hover wash, no boxed cards, small switches.
+@export_range(0.0, 1.0, 0.01) var dense: float = 0.0
+## The whole menu in a monospace face (a game's own [member GSMenuKit.font] still wins).
+@export_range(0.0, 1.0, 0.01) var mono: float = 0.0
+## The Escape menu hangs from the top edge of the screen, square on top.
+@export_range(0.0, 1.0, 0.01) var dock_top: float = 0.0
+## Corner radius of the window in pixels; -1 keeps the kit's own.
+@export_range(-1.0, 32.0, 1.0) var corner: float = -1.0
+
 @export_group("")
 ## Colours a game names for itself — a team, a rarity, a medal — so they change with the
 ## theme too. Read with [method color]. Keys are StringNames, values Colors.
@@ -85,7 +99,10 @@ const FIELDS: Array[StringName] = [
 ]
 
 ## The non-colour numbers a theme holds, read and written beside [constant FIELDS].
-const NUMBERS: Array[StringName] = [&"hud_team_fill", &"glow", &"ghost"]
+const NUMBERS: Array[StringName] = [&"hud_team_fill", &"glow", &"ghost", &"header_bar", &"dense", &"mono", &"dock_top", &"corner"]
+
+## The numbers in [constant NUMBERS] that are pixels (-1 to 32) rather than 0 to 1.
+const PIXELS: Array[StringName] = [&"corner"]
 
 
 ## Whether this theme draws the console's flat look. See [member ghost].
@@ -206,7 +223,10 @@ static func from_dictionary(data: Dictionary, base: GSMenuPalette = null) -> GSR
 				GSError.CODE_INVALID,
 				"Theme '%s': '%s' is not a number (%s)." % [raw_id, key2, str(n)]
 			)
-		p.set(field, clampf(float(n), 0.0, 1.0))
+		if PIXELS.has(field):
+			p.set(field, clampf(float(n), -1.0, 32.0))
+		else:
+			p.set(field, clampf(float(n), 0.0, 1.0))
 
 	var more: Variant = data.get("extra", {})
 	if more is Dictionary:

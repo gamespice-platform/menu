@@ -65,21 +65,51 @@ func ghost() -> bool:
 	return palette.is_ghost()
 
 
+## Whether pages sit in a top toolbar. See [member GSMenuPalette.header_bar].
+func header_bar() -> bool:
+	return palette.header_bar >= 0.5
+
+
+## Whether rows are compact hairline rows. See [member GSMenuPalette.dense].
+func dense() -> bool:
+	return palette.dense >= 0.5
+
+
+## The window's corner radius: the theme's, else [member radius].
+func corner() -> int:
+	return int(palette.corner) if palette.corner >= 0.0 else radius
+
+
+## The body text size in this theme: one smaller when dense.
+func body_size() -> int:
+	return size_body - 1 if dense() else size_body
+
+
+## A card's left and right inset.
+func card_pad_x() -> int:
+	return 8 if dense() else 18
+
+
 ## The table face: a monospace system font in the console look, the kit's own face otherwise.
 ## One object, made on first use.
 func table_font() -> Font:
-	if not ghost():
-		return base_font()
+	return _mono_font() if ghost() or palette.mono >= 0.5 else base_font()
+
+
+## The monospace system face. One object, made on first use.
+func _mono_font() -> Font:
 	if _mono == null:
 		var f := SystemFont.new()
 		f.font_names = MONO_FACES
-		f.fallbacks = [base_font()]  # perf-lint: allow alloc made once, cached in _mono
+		f.fallbacks = [font if font != null else ThemeDB.fallback_font]  # perf-lint: allow alloc made once, cached in _mono
 		_mono = f
 	return _mono
 
 
 func base_font() -> Font:
-	return font if font != null else ThemeDB.fallback_font
+	if font != null:
+		return font
+	return _mono_font() if palette.mono >= 0.5 else ThemeDB.fallback_font
 
 
 func bold() -> Font:
@@ -114,17 +144,27 @@ func box(
 
 ## The big card a menu sits on: rounded, bordered faintly, and lifted off the game by a soft
 ## shadow rather than by a heavy outline.
-func surface_box() -> StyleBoxFlat:
+func surface_box(docked: bool = false) -> StyleBoxFlat:
+	var s: StyleBoxFlat = null
 	if ghost():
-		var g := box(palette.surface, radius, palette.line, 1)
-		g.border_width_bottom = 2
-		g.shadow_color = Color(0, 0, 0, 0.45)
-		g.shadow_size = 18
-		return g
-	var s := box(palette.surface, radius + 4, palette.line, 1)
+		s = box(palette.surface, corner(), palette.line, 1)
+		s.border_width_bottom = 2
+		s.shadow_color = Color(0, 0, 0, 0.45)
+		s.shadow_size = 18
+		return _dock(s, docked)
+	s = box(palette.surface, corner() + 4, palette.line, 1)
 	s.shadow_color = Color(0, 0, 0, 0.45)
 	s.shadow_size = 28
 	s.shadow_offset = Vector2(0, 10)
+	return _dock(s, docked)
+
+
+## Squares off the top of a window that hangs from the screen's edge.
+func _dock(s: StyleBoxFlat, docked: bool) -> StyleBoxFlat:
+	if docked:
+		s.corner_radius_top_left = 0
+		s.corner_radius_top_right = 0
+		s.border_width_top = 0
 	return s
 
 
@@ -167,7 +207,7 @@ func theme() -> Theme:
 	var p := palette
 	var t := Theme.new()
 	t.default_font = base_font()
-	t.default_font_size = size_body
+	t.default_font_size = body_size()
 
 	t.set_color(&"font_color", &"Label", p.text)
 
@@ -305,7 +345,7 @@ static func dot(diameter: int, colour: Color) -> ImageTexture:
 func label(text: String, size: int = 0, colour: Color = Color(0, 0, 0, 0), heavy: bool = false) -> Label:
 	var l := Label.new()
 	l.text = text
-	l.add_theme_font_size_override(&"font_size", size if size > 0 else size_body)
+	l.add_theme_font_size_override(&"font_size", size if size > 0 else body_size())
 	l.add_theme_color_override(&"font_color", colour if colour.a > 0.0 else palette.text)
 	if heavy:
 		l.add_theme_font_override(&"font", bold())
@@ -338,7 +378,10 @@ func keycap(text: String, size: int = 0) -> PanelContainer:
 ## A rounded group of rows, with a little air between them.
 func card() -> PanelContainer:
 	var c := PanelContainer.new()
-	c.add_theme_stylebox_override(&"panel", box(palette.card, radius, palette.line, 1, Vector4(18, 8, 18, 8)))
+	if dense():
+		c.add_theme_stylebox_override(&"panel", box(Color(0, 0, 0, 0), 0, Color(0, 0, 0, 0), 0, Vector4(card_pad_x(), 0, card_pad_x(), 0)))
+		return c
+	c.add_theme_stylebox_override(&"panel", box(palette.card, corner(), palette.line, 1, Vector4(card_pad_x(), 8, card_pad_x(), 8)))
 	return c
 
 
@@ -352,8 +395,8 @@ func primary_button(text: String) -> Button:
 	var p := palette
 	var b := Button.new()
 	b.text = text
-	b.custom_minimum_size = Vector2(0, maxi(42, touch_target))
-	var pad := Vector4(16, 10, 16, 10)
+	b.custom_minimum_size = Vector2(0, maxi(30 if dense() else 42, touch_target))
+	var pad := Vector4(14, 4, 14, 4) if dense() else Vector4(16, 10, 16, 10)
 	var none := Color(0, 0, 0, 0)
 	var r := PILL_RADIUS if ghost() else radius_small
 	var base := Color(p.accent, 0.92) if ghost() else p.accent_deep
@@ -383,8 +426,8 @@ func secondary_button(text: String) -> Button:
 	var p := palette
 	var b := Button.new()
 	b.text = text
-	b.custom_minimum_size = Vector2(0, maxi(42, touch_target))
-	var pad := Vector4(16, 10, 16, 10)
+	b.custom_minimum_size = Vector2(0, maxi(30 if dense() else 42, touch_target))
+	var pad := Vector4(14, 4, 14, 4) if dense() else Vector4(16, 10, 16, 10)
 	var rs := GHOST_RADIUS if ghost() else radius_small
 	b.add_theme_stylebox_override(&"normal", box(Color(0, 0, 0, 0) if ghost() else p.card, rs, p.line, 1, pad))
 	b.add_theme_stylebox_override(&"hover", box(p.card_hover, rs, p.accent, 1, pad))
@@ -400,6 +443,8 @@ func secondary_button(text: String) -> Button:
 ## action (Help, Leave).
 func nav_button(text: String, group: ButtonGroup = null) -> Button:
 	var p := palette
+	if header_bar():
+		return _chip_button(text, group)
 	var b := Button.new()
 	b.text = text
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -421,6 +466,33 @@ func nav_button(text: String, group: ButtonGroup = null) -> Button:
 	b.add_theme_color_override(&"font_color", p.muted)
 	b.add_theme_color_override(&"font_hover_color", p.text)
 	b.add_theme_color_override(&"font_focus_color", p.text)
+	return b
+
+
+## A toolbar chip, the console's level tabs: clear at rest, a wash and edge of the accent when chosen.
+func _chip_button(text: String, group: ButtonGroup) -> Button:
+	var p := palette
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = Vector2(0, maxi(28, touch_target))
+	b.focus_mode = Control.FOCUS_ALL
+	if group != null:
+		b.toggle_mode = true
+		b.button_group = group
+	var pad := Vector4(10, 3, 10, 3)
+	var none := Color(0, 0, 0, 0)
+	var selected := box(Color(p.accent, 0.2), GHOST_RADIUS, Color(p.accent, 0.45), 1, pad)
+	b.add_theme_stylebox_override(&"normal", box(none, GHOST_RADIUS, none, 1, pad))
+	b.add_theme_stylebox_override(&"hover", box(p.card_hover, GHOST_RADIUS, none, 1, pad))
+	b.add_theme_stylebox_override(&"pressed", selected)
+	b.add_theme_stylebox_override(&"hover_pressed", selected)
+	b.add_theme_stylebox_override(&"focus", box(none, GHOST_RADIUS, Color(p.accent, 0.6), 1))
+	b.add_theme_color_override(&"font_color", p.muted)
+	b.add_theme_color_override(&"font_hover_color", p.text)
+	b.add_theme_color_override(&"font_focus_color", p.text)
+	b.add_theme_color_override(&"font_pressed_color", p.accent.lightened(0.2))
+	b.add_theme_color_override(&"font_hover_pressed_color", p.accent.lightened(0.2))
+	b.add_theme_font_size_override(&"font_size", size_small)
 	return b
 
 

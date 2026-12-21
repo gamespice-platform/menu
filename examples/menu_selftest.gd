@@ -2,8 +2,8 @@ extends "res://examples/menu_selftest_keys.gd"
 
 ## Exercises gs-menu with no game: the data model, stock settings and what applies them, the bindings table, the screens, the facade's keys, and what a server may do.
 ## CHECKS is the guard the section counter cannot be: a script error aborts that test, not the run, and only the total notices checks that never ran.
-const SECTIONS := 40
-const CHECKS := 626
+const SECTIONS := 41
+const CHECKS := 640
 
 
 func _ready() -> void:
@@ -118,6 +118,18 @@ func _test_themes() -> void:
 	var plain_kit := GSMenuKit.new()
 	plain_kit.palette = t.named(&"midnight")
 	_check(not plain_kit.ghost(), "and a filled theme leaves the kit as it was")
+	_check(ghost_kit.header_bar() and ghost_kit.dense() and ghost_kit.corner() == 12 and ghost_back.value.corner == 12.0,
+		"Console takes the console's layout, and its pixel corner survives the round trip")
+	_check(not plain_kit.header_bar() and not plain_kit.dense() and plain_kit.corner() == plain_kit.radius,
+		"a theme without the layout tokens keeps cards, sidebar and the kit's corner")
+	_check(ghost_kit.base_font() == ghost_kit.table_font() and plain_kit.base_font() == ThemeDB.fallback_font,
+		"Console is monospace throughout, unless the game brings a face")
+	var chip := ghost_kit.nav_button("x", ButtonGroup.new())
+	var bar_button := plain_kit.nav_button("x", ButtonGroup.new())
+	_check(chip.alignment == HORIZONTAL_ALIGNMENT_CENTER and bar_button.alignment == HORIZONTAL_ALIGNMENT_LEFT,
+		"its page buttons are toolbar chips")
+	chip.free()
+	bar_button.free()
 	var ghost_board := GSMenuScoreboard.new()
 	ghost_board.kit = ghost_kit
 	_check(ghost_board._row_box(true) == ghost_board._row_box(true) and ghost_board._row_box(false, true) != ghost_board._row_box(false),

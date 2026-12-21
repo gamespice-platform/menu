@@ -6,19 +6,23 @@ extends Button
 ## The knob eases toward its side (about a tenth of a second), the one bit of motion in these menus.
 
 const TRACK := Vector2(44, 24)
+## The track in a dense theme.
+const TRACK_DENSE := Vector2(34, 18)
 
 var kit: GSMenuKit = null
 
 var _t: float = 0.0
+var _track: Vector2 = TRACK
 
 
 func _init(p_kit: GSMenuKit = null) -> void:
 	kit = p_kit if p_kit != null else GSMenuKit.new()
+	_track = TRACK_DENSE if kit.dense() else TRACK
 	toggle_mode = true
 	flat = true
 	focus_mode = Control.FOCUS_ALL
 	# The track draws right-aligned in a taller, wider hit area on a touch screen.
-	custom_minimum_size = Vector2(TRACK.x + 20.0, maxf(TRACK.y, kit.touch_target)) if kit.touch_target > 0 else TRACK
+	custom_minimum_size = Vector2(_track.x + 20.0, maxf(_track.y, kit.touch_target)) if kit.touch_target > 0 else _track
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	# The flat button draws nothing of its own; the focus ring is drawn below.
@@ -47,25 +51,25 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	var p := kit.palette
-	var origin := Vector2(size.x - TRACK.x, (size.y - TRACK.y) * 0.5)
-	var rect := Rect2(origin, TRACK)
+	var origin := Vector2(size.x - _track.x, (size.y - _track.y) * 0.5)
+	var rect := Rect2(origin, _track)
 	var eased := _t * _t * (3.0 - 2.0 * _t)
 
 	var fill := Color(p.text, 0.12).lerp(p.accent_deep, eased)
 	if disabled:
 		fill = Color(p.text, 0.05)
 
-	var track := kit.box(fill, int(TRACK.y * 0.5))
+	var track := kit.box(fill, int(_track.y * 0.5))
 	if is_hovered() and not disabled:
 		track.border_color = Color(p.text, 0.18)
 		track.set_border_width_all(1)
 	draw_style_box(track, rect)
 
 	if has_focus():
-		var ring := kit.box(Color(0, 0, 0, 0), int(TRACK.y * 0.5) + 3, Color(p.accent, 0.6), 2)
+		var ring := kit.box(Color(0, 0, 0, 0), int(_track.y * 0.5) + 3, Color(p.accent, 0.6), 2)
 		draw_style_box(ring, rect.grow(3))
 
-	var r := TRACK.y * 0.5 - 3.0
+	var r := _track.y * 0.5 - 3.0
 	var x := lerpf(rect.position.x + 3.0 + r, rect.end.x - 3.0 - r, eased)
 	var knob := p.dim if disabled else p.text
 	draw_circle(Vector2(x, rect.get_center().y + 1.0), r, Color(0, 0, 0, 0.25))

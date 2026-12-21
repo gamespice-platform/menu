@@ -20,17 +20,18 @@ func _init(kit: GSMenuKit) -> void:
 	_window.name = "Window"
 	_window.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var s := kit.surface_box()
-	s.bg_color = Color(kit.palette.surface, 0.9)
-	s.content_margin_left = 26
-	s.content_margin_right = 26
-	s.content_margin_top = 20
-	s.content_margin_bottom = 20
+	s.bg_color = Color(kit.palette.surface, minf(kit.palette.surface.a, 0.9))
+	var dense := kit.dense()
+	s.content_margin_left = 12 if dense else 26
+	s.content_margin_right = 12 if dense else 26
+	s.content_margin_top = 8 if dense else 20
+	s.content_margin_bottom = 10 if dense else 20
 	_window.add_theme_stylebox_override(&"panel", s)
 	add_child(_window)
 
 	var stack := VBoxContainer.new()
 	stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	stack.add_theme_constant_override(&"separation", 12)
+	stack.add_theme_constant_override(&"separation", 6 if dense else 12)
 	_window.add_child(stack)
 	head = VBoxContainer.new()
 	head.name = "Head"
@@ -51,7 +52,7 @@ func _init(kit: GSMenuKit) -> void:
 	body.name = "Body"
 	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	body.add_theme_constant_override(&"separation", 12)
+	body.add_theme_constant_override(&"separation", 8 if dense else 12)
 	_scroll.add_child(body)
 	body.minimum_size_changed.connect(_fit_scroll)
 	head.minimum_size_changed.connect(_fit_scroll)

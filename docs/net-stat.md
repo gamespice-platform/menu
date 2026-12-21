@@ -25,6 +25,12 @@ More that a picture decided:
 - **Offline, the panel shrinks to one line of text** (the frame rate and "offline"), plus the two frame rows at level 3; at level 3 it had reserved five empty rows. It re-lays itself out when a connection appears or goes.
 - `follow` puts its layer at 120: over a HUD and the menu (110), under the console (128).
 
+## The look is the theme's
+
+The panel is drawn from the HUD tokens (`hud_plate`, `hud_text`, `hud_detail`, `hud_edge` for the border and rules, `hud_ink` under the ping line, `hud_ahead`/`hud_highlight`/`hud_behind` for the grades), the kit's font and radius, and in a `header_bar` theme a title row with the transport and a hairline above the figures. Optional `extra` colours: `hud_accent` (title and the one WebSocket arrivals colour, else the accent), `net_0` to `net_3` (channels), `net_physics`, `net_script`, `net_render` (frame parts). High contrast names brighter series; on a light `hud_plate` the stock series are darkened. The colours and the plate are built once per theme, never per draw.
+
+With no kit passed, `follow` draws in the theme `ui_theme` names and restyles when it changes; a kit the game passes is kept.
+
 ## The frame, on the wall clock
 
 **Every frame figure is wall-clock time from `GSMenuFrameClock`, never the process delta.** The delta `_process` is handed is smoothed (`application/run/delta_smoothing`) and clamped, so a 120 ms hitch arrived as several 30 ms frames and a steady 37 ms browser frame could read as 33; the fps figure was `Engine.get_frames_per_second()` and the frame time `1000 / fps`, neither measured. The clock reads `Time.get_ticks_usec()` at the four points the engine signals in every iteration: the first `SceneTree.physics_frame` (physics begins), `SceneTree.process_frame` (physics over, `_process` next), `RenderingServer.frame_pre_draw` and `frame_post_draw`. A frame's time is the gap between two iteration starts; what the three parts leave over is the **wait**: the frame cap, vsync, and in a browser the wait for the next animation frame and for the GPU (WebGL calls return before the GPU runs them, so GPU-bound time lands in the wait, not in render). Headless there is no draw: an iteration also opens on a physics or process signal after a process frame, and the script part runs to the next one. It runs only while the panel is shown.

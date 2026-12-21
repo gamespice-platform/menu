@@ -30,6 +30,20 @@ A theme is a whole palette (`GSMenuPalette`), menus and HUD, never an accent swa
 
 **Gamespice** is the web shell's look as a stock theme: the site's background, glass and hairline, the accent #f2542d, and the flame #ffc83d > #f2542d > #b8193c in `extra` (drawn as a strip over the sidebar by `GSMenuKit.flame_strip`). It is the only theme with `glow` above 0, which lights the main button with an accent shadow and sets the focus ring at full strength outside the control, so keyboard and gamepad focus reads from across a room. Games run inside the shell's process, so the shell's `project.godot` sets `gs_menu/theme/platform_default="gamespice"` and `GSMenuConfig.make_themes` puts it first in every game it hosts. It is a default, not a lock: a player's stored choice wins, and a game whose `themes_allowed` leaves it out keeps its own first theme.
 
+## The console's layout is theme tokens
+
+Console is a layout as well as a palette: the in-game console's one toolbar, hairlines and monospace. Each trait is its own `GSMenuPalette` number, so a game or server theme takes any of them alone, and a theme that sets none keeps the card-and-sidebar layout.
+
+| Token | On Console | Does |
+| --- | --- | --- |
+| `header_bar` | 1 | the Escape menu's pages and actions are a toolbar of chips, not a sidebar; page, team and scoreboard titles are small capitals |
+| `dense` | 1 | rows on hairlines with a hover wash, no card boxes, 32px rows, small switches, body text one smaller |
+| `mono` | 1 | monospace throughout; `GSMenuKit.font` (a game's face) wins |
+| `dock_top` | 1 | the Escape window hangs from the top edge, square on top (not on a narrow touch screen) |
+| `corner` | 12 | the window's radius in pixels; -1 keeps `GSMenuKit.radius` |
+
+The kit reads them through `header_bar()`, `dense()`, `corner()`, `body_size()` and `card_pad_x()`; a screen asks those, never the theme's id. Node names (`Sidebar`, `Pages`, `Resume`, `Page_*`, `Action_*`, `Body`) are the same in both layouts.
+
 ## The HUD follows the theme
 
 A theme picked in the menu restyles the HUD at once, in every game, through one call made where the HUD is built: `menu.follow_hud(root, accent)`. The menu sets `root.theme` to `palette.hud_theme(accent)` now, after `setup`, and on every theme change; GameSpice UI's glance pieces read their colours when they draw and every plain Label under the root takes the theme's text colour outlined in its ink, so nothing is rebuilt and nothing walks the tree. Until 2026-10-11 a game had to connect `theme_changed` itself, and the first play test found every HUD but one ignoring the theme.

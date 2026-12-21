@@ -30,7 +30,7 @@ const STOCK: Array[Dictionary] = [
 		# The in-game console's look (GameSpice Console, GSUiTheme.console()): near-black
 		# panel, hairline white edges, a sky-blue accent, level colours from its log tags.
 		"id": "console", "name": "Console",
-		"backdrop": [0.0, 0.0, 0.0, 0.5], "surface": [0.055, 0.062, 0.078, 0.94],
+		"backdrop": [0.0, 0.0, 0.0, 0.3], "surface": [0.055, 0.062, 0.078, 0.88],
 		"sidebar": [0.045, 0.05, 0.065, 1.0], "card": [0, 0, 0, 0.28],
 		"card_hover": [1, 1, 1, 0.07], "line": [1, 1, 1, 0.07],
 		"text": [0.93, 0.95, 0.98], "muted": [0.62, 0.67, 0.75], "dim": [0.553, 0.596, 0.671],
@@ -42,6 +42,7 @@ const STOCK: Array[Dictionary] = [
 		"hud_edge": [1, 1, 1, 0.12], "hud_ink": [0, 0, 0, 0.9], "hud_highlight": "#ffc857",
 		"hud_keycap": [0.11, 0.125, 0.16, 0.96], "hud_keycap_text": [0.93, 0.95, 0.98],
 		"hud_keycap_edge": [0.36, 0.78, 1.0, 0.5], "hud_team_fill": 0.35, "ghost": 1.0,
+		"header_bar": 1.0, "dense": 1.0, "mono": 1.0, "dock_top": 1.0, "corner": 12,
 	},
 	{
 		"id": "midnight", "name": "Midnight",
@@ -137,6 +138,7 @@ const STOCK: Array[Dictionary] = [
 		"hud_edge": [0.25, 0.55, 0.95, 0.4], "hud_ink": [0, 0, 0, 0.9], "hud_highlight": [1.0, 0.78, 0.25],
 		"hud_keycap": [0.96, 0.96, 0.97, 0.96], "hud_keycap_text": [0.1, 0.11, 0.13],
 		"hud_keycap_edge": [0.25, 0.55, 0.95, 0.7], "hud_team_fill": 0.45,
+		"extra": {"hud_accent": "#66adff"},
 	},
 	{
 		"id": "contrast", "name": "High contrast",
@@ -152,6 +154,8 @@ const STOCK: Array[Dictionary] = [
 		"hud_edge": [1, 1, 1, 0.55], "hud_ink": [0, 0, 0, 1], "hud_highlight": [1.0, 0.86, 0.0],
 		"hud_keycap": [0, 0, 0, 1], "hud_keycap_text": [1, 1, 1],
 		"hud_keycap_edge": [1, 1, 1, 0.9], "hud_team_fill": 0.3,
+		"extra": {"net_0": "#4db8ff", "net_1": "#4dff7c", "net_2": "#ffb000", "net_3": "#ff66ff",
+			"net_physics": "#ff66ff", "net_script": "#4db8ff", "net_render": "#4dff7c"},
 	},
 	{
 		# The Gamespice site's tokens (GameSpice UI GSUiGamespice): bg #140d0b, accent #f2542d, flame #ffc83d > #f2542d > #b8193c.

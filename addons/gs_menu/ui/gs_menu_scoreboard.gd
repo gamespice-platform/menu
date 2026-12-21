@@ -512,7 +512,9 @@ func _header(snap: Dictionary) -> Control:
 	var line := HBoxContainer.new()
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var name := str(server.get("name", "")) if str(server.get("name", "")) != "" else title_text
-	var title := kit.label(name, kit.size_title - 2, p.text, true)
+	var bar := kit.header_bar()
+	var title := kit.label(name, kit.size_small if bar else kit.size_title - 2, p.accent if bar else p.text, true)
+	title.uppercase = bar
 	title.name = "ServerName"
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -534,16 +536,18 @@ func _header(snap: Dictionary) -> Control:
 			var v := str((extra as Dictionary)[k])
 			facts.append(v if str(k) == "" else "%s %s" % [str(k), v])
 	if not facts.is_empty():
-		var sub := kit.label("  ·  ".join(facts), kit.size_small, p.accent)
+		var sub := kit.label("  ·  ".join(facts), kit.size_small, p.dim if bar else p.accent)
 		sub.name = "Facts"
 		col.add_child(sub)
+	if bar:
+		col.add_child(HSeparator.new())
 	return col
 
 
 func _team_block(team: Dictionary, members: Array) -> Control:
 	var block := VBoxContainer.new()
 	block.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	block.add_theme_constant_override(&"separation", 4)
+	block.add_theme_constant_override(&"separation", 2 if kit.dense() else 4)
 	block.name = "Team_%s" % str(team.get("id", "all")) if not team.is_empty() else "Players"
 
 	if not team.is_empty():
@@ -553,6 +557,8 @@ func _team_block(team: Dictionary, members: Array) -> Control:
 			block.add_child(head)
 
 	block.add_child(_column_titles())
+	if kit.dense():
+		block.add_child(HSeparator.new())
 	var card := kit.card()
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var list := VBoxContainer.new()
@@ -583,8 +589,8 @@ func _column_titles() -> Control:
 	var pad := MarginContainer.new()
 	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	# The card's own margin plus a row's, so a title sits over its column's numbers.
-	pad.add_theme_constant_override(&"margin_left", 18 + ROW_PAD)
-	pad.add_theme_constant_override(&"margin_right", 18 + ROW_PAD)
+	pad.add_theme_constant_override(&"margin_left", kit.card_pad_x() + ROW_PAD)
+	pad.add_theme_constant_override(&"margin_right", kit.card_pad_x() + ROW_PAD)
 	pad.add_child(line)
 	for c in visible_columns():
 		var l := kit.label(str(c.get("title", "")), kit.size_small - 1, kit.palette.dim, true)
@@ -709,7 +715,7 @@ func _cell(column: Dictionary, row: Dictionary) -> Control:
 				holder.add_child(pic)
 			return holder
 
-	var l := kit.label(_cell_text(column, row), kit.size_body, _cell_colour(column, row), key == &"name")
+	var l := kit.label(_cell_text(column, row), kit.body_size(), _cell_colour(column, row), key == &"name")
 	if kit.ghost() and key != &"name":
 		l.add_theme_font_override(&"font", kit.table_font())
 	return l

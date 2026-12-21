@@ -52,6 +52,7 @@ static func run(host: Selftest) -> void:
 	host._free_menu(menu)
 
 	await host._test_net_stat_own()
+	await _themes(host)
 
 
 static func _settings(host: Selftest, menu: GSMenu, st: GSSettingsManager, ns: GSMenuNetStat) -> void:
@@ -83,6 +84,43 @@ static func _settings(host: Selftest, menu: GSMenu, st: GSSettingsManager, ns: G
 	host._check(await _solid_pixels(host, ns), "GSStackedColumn stacks bands and flags a cut-off column")
 	var bad := st.set_value(&"net_stat_position", &"middle")
 	host._check(not bad.ok or ns.corner == &"top_left", "a corner that is not one is refused")
+
+
+## The panel is drawn from theme tokens: it follows `ui_theme` for a game with no menu, and its series stay apart on every plate.
+static func _themes(host: Selftest) -> void:
+	var own := GSSettingsSchema.new()
+	own.add(GSSettingsDef.choice(&"ui_theme", &"console", GSMenuThemes.stock().ids(), &"hud"))
+	var _declared := GSMenuStock.declare_net_stat(own)
+	var mine := host._manager(own)
+	var root := Node.new()
+	host.add_child(root)
+	var followed := GSMenuNetStat.follow(root, mine)
+	var kept := GSMenuNetStat.follow(root, mine, 120, GSMenuKit.new(GSMenuThemes.stock().named(&"violet")))
+	var _three := mine.set_value(&"net_stat", 3)
+	await host.get_tree().process_frame
+	var titled := followed.panel_height()
+	host._check(followed.kit.palette.id == &"console" and followed.kit.header_bar(), "with no kit it is drawn in the theme ui_theme names, title bar and all")
+	var _paper := mine.set_value(&"ui_theme", &"paper")
+	await host.get_tree().process_frame
+	host._check(followed.kit.palette.id == &"paper" and followed.panel_height() < titled and is_equal_approx(followed.size.y, followed.panel_height()),
+		"a theme change restyles it live, and the panel is resized to the new layout")
+	host._check(kept.kit.palette.id == &"violet", "a kit the game passed is left alone")
+	var close: Array[String] = []
+	for theme in GSMenuThemes.stock().ids():
+		followed.restyle(GSMenuKit.new(GSMenuThemes.stock().named(StringName(theme))))
+		var plate := followed.kit.palette.hud_plate
+		for a in followed.channel_names.size():
+			var c := followed.channel_colour(a)
+			if absf(c.get_luminance() - plate.get_luminance()) < 0.25:
+				close.append("%s: %d on the plate" % [theme, a])
+			for b in a:
+				var d := followed.channel_colour(b)
+				if Vector3(c.r - d.r, c.g - d.g, c.b - d.b).length() < 0.25:
+					close.append("%s: %d and %d" % [theme, a, b])
+	host._check(close.is_empty(), "every stock theme keeps the channels apart and off its plate %s" % [close])
+	root.queue_free()
+	await host.get_tree().process_frame
+	mine.queue_free()
 
 
 ## The shared stacked-column helper, drawn for real: stacked heights add up, and a column taller than the room is cut and flagged.

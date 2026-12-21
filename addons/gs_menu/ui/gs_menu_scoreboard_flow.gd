@@ -75,15 +75,16 @@ func team_header(team: Dictionary, members: Array) -> Control:
 	line.add_theme_constant_override(&"separation", 10)
 	var bar := ColorRect.new()
 	bar.color = tint
-	bar.custom_minimum_size = Vector2(4, 28)
+	bar.custom_minimum_size = Vector2(3, 16) if _kit.header_bar() else Vector2(4, 28)
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	line.add_child(bar)
-	var name := _kit.label(str(team.get("name", "Team")), _kit.size_heading, tint, true)
+	var name := _kit.label(str(team.get("name", "Team")), _kit.body_size() if _kit.header_bar() else _kit.size_heading, tint, true)
+	name.uppercase = _kit.header_bar()
 	name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	line.add_child(name)
 	line.add_child(_kit.label("1 player" if members.size() == 1 else "%d players" % members.size(), _kit.size_small, p.muted))
 	if team.has("score"):
-		line.add_child(_kit.label(str(team["score"]), _kit.size_title - 4, p.text, true))
+		line.add_child(_kit.label(str(team["score"]), _kit.size_heading if _kit.header_bar() else _kit.size_title - 4, p.text, true))
 	return line
 
 

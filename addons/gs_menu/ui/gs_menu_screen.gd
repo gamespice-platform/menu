@@ -103,20 +103,24 @@ func _build() -> void:
 	theme = kit.theme()
 	add_child(kit.backdrop())
 
-	var centre := CenterContainer.new()
+	_narrow = config.touch_ui() and get_viewport_rect().size.x < 600.0
+	var docked := kit.palette.dock_top >= 0.5 and not _narrow
+	var centre: Container = VBoxContainer.new() if docked else CenterContainer.new()
 	GSMenuKit.fill_parent(centre)
 	add_child(centre)
 
 	_window = PanelContainer.new()
-	_window.add_theme_stylebox_override(&"panel", kit.surface_box())
+	_window.add_theme_stylebox_override(&"panel", kit.surface_box(docked))
+	if docked:
+		_window.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	centre.add_child(_window)
 
-	_narrow = config.touch_ui() and get_viewport_rect().size.x < 600.0
-	var columns: BoxContainer = VBoxContainer.new() if _narrow else HBoxContainer.new()
+	var stacked := _narrow or kit.header_bar()
+	var columns: BoxContainer = VBoxContainer.new() if stacked else HBoxContainer.new()
 	columns.add_theme_constant_override(&"separation", 0)
 	_window.add_child(columns)
 
-	columns.add_child(_sidebar())
+	columns.add_child(GSMenuScreenChrome.toolbar(self) if kit.header_bar() else _sidebar())
 	var content := _content()
 	content.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	columns.add_child(content)
@@ -337,17 +341,19 @@ func _content() -> Control:
 	var p := kit.palette
 	var wrap := MarginContainer.new()
 	wrap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	wrap.add_theme_constant_override(&"margin_left", 30)
-	wrap.add_theme_constant_override(&"margin_right", 18)
-	wrap.add_theme_constant_override(&"margin_top", 24)
-	wrap.add_theme_constant_override(&"margin_bottom", 18)
+	var bar := kit.header_bar()
+	wrap.add_theme_constant_override(&"margin_left", 14 if bar else 30)
+	wrap.add_theme_constant_override(&"margin_right", 8 if bar else 18)
+	wrap.add_theme_constant_override(&"margin_top", 8 if bar else 24)
+	wrap.add_theme_constant_override(&"margin_bottom", 10 if bar else 18)
 
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override(&"separation", 4)
 	wrap.add_child(col)
 
 	var head := HBoxContainer.new()
-	_title = kit.label("", kit.size_title, p.text, true)
+	_title = kit.label("", kit.size_small if bar else kit.size_title, p.muted if bar else p.text, true)
+	_title.uppercase = bar
 	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(_title)
 	if config.touch_ui():
@@ -386,7 +392,7 @@ func _content() -> Control:
 	_body = VBoxContainer.new()
 	_body.name = "Body"
 	_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_body.add_theme_constant_override(&"separation", 10)
+	_body.add_theme_constant_override(&"separation", 6 if bar else 10)
 	pad.add_child(_body)
 	return wrap
 
@@ -578,15 +584,16 @@ func _row(card: VBoxContainer, title: String, description: String, control: Cont
 	if card.get_child_count() > 0:
 		card.add_child(HSeparator.new())
 
+	var dense := kit.dense()
 	var line: BoxContainer = VBoxContainer.new() if _narrow else HBoxContainer.new()
 	line.add_theme_constant_override(&"separation", 8 if _narrow else 18)
-	line.custom_minimum_size = Vector2(0, maxi(52, kit.touch_target + 8))
+	line.custom_minimum_size = Vector2(0, maxi(32 if dense else 52, kit.touch_target + 8))
 
 	var words := VBoxContainer.new()
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	words.alignment = BoxContainer.ALIGNMENT_CENTER
-	words.add_theme_constant_override(&"separation", 1)
-	words.add_child(kit.label(title, kit.size_body, kit.palette.text))
+	words.add_theme_constant_override(&"separation", 0 if dense else 1)
+	words.add_child(kit.label(title, kit.body_size(), kit.palette.text))
 	if description != "":
 		words.add_child(kit.paragraph(description, kit.size_small, kit.palette.dim))
 	line.add_child(words)
@@ -595,33 +602,35 @@ func _row(card: VBoxContainer, title: String, description: String, control: Cont
 	line.add_child(control)
 
 	var pad := MarginContainer.new()
-	pad.add_theme_constant_override(&"margin_top", 6)
-	pad.add_theme_constant_override(&"margin_bottom", 6)
+	pad.add_theme_constant_override(&"margin_top", 3 if dense else 6)
+	pad.add_theme_constant_override(&"margin_bottom", 3 if dense else 6)
 	pad.add_child(line)
-	card.add_child(pad)
+	card.add_child(GSMenuScreenChrome.hover_wrap(kit, pad) if dense else pad)
 
 
 func _note(card: VBoxContainer, text: String) -> void:
 	if card.get_child_count() > 0:
 		card.add_child(HSeparator.new())
 	var pad := MarginContainer.new()
-	pad.add_theme_constant_override(&"margin_top", 12)
-	pad.add_theme_constant_override(&"margin_bottom", 12)
+	pad.add_theme_constant_override(&"margin_top", 6 if kit.dense() else 12)
+	pad.add_theme_constant_override(&"margin_bottom", 6 if kit.dense() else 12)
 	pad.add_child(kit.paragraph(text))
 	card.add_child(pad)
 
 
 func _card(title: String) -> VBoxContainer:
 	var wrap := VBoxContainer.new()
-	wrap.add_theme_constant_override(&"separation", 8)
+	wrap.add_theme_constant_override(&"separation", 2 if kit.dense() else 8)
 	_body.add_child(wrap)
 
 	if title != "":
 		var head := MarginContainer.new()
 		head.add_theme_constant_override(&"margin_top", 6)
-		head.add_theme_constant_override(&"margin_left", 4)
+		head.add_theme_constant_override(&"margin_left", kit.card_pad_x() if kit.dense() else 4)
 		head.add_child(kit.section(title))
 		wrap.add_child(head)
+		if kit.dense():
+			wrap.add_child(HSeparator.new())
 
 	var card := kit.card()
 	wrap.add_child(card)
@@ -714,7 +723,7 @@ func _select(row: GSMenuRow) -> Control:
 		options.append([current, GSMenuRow.label_for_option(current)])
 
 	var pick := OptionButton.new()
-	pick.custom_minimum_size = Vector2(200, maxi(36, kit.touch_target - 8))
+	pick.custom_minimum_size = Vector2(200, maxi(26 if kit.dense() else 36, kit.touch_target - 8))
 	pick.focus_mode = Control.FOCUS_ALL
 	pick.fit_to_longest_item = true
 	pick.disabled = not row.is_enabled()

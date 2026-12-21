@@ -37,7 +37,8 @@ func row_box(you: bool, hot: bool = false) -> StyleBox:
 		return cached
 	var p := kit.palette
 	var none := Color(0, 0, 0, 0)
-	var pad := Vector4(GSMenuScoreboard.ROW_PAD, 5, GSMenuScoreboard.ROW_PAD, 5)
+	var v := 2 if kit.dense() else 5
+	var pad := Vector4(GSMenuScoreboard.ROW_PAD, v, GSMenuScoreboard.ROW_PAD, v)
 	var made: StyleBox = null
 	if kit.ghost():
 		# The console's look: your row is a chip of the accent, a hovered one a faint wash, neither has an edge.
@@ -74,7 +75,7 @@ func size_cell(cell: Control, column: Dictionary) -> void:
 ## its title or five figures, so "19:07" and "SCORE" are not cut. Build time only.
 func ghost_min_width(column: Dictionary) -> float:  # perf-lint: allow untyped_array columns are plain dictionaries, as everywhere in the board
 	var mono: Font = kit.table_font()
-	var figures: float = mono.get_string_size("00:00", HORIZONTAL_ALIGNMENT_LEFT, -1, kit.size_body).x
+	var figures: float = mono.get_string_size("00:00", HORIZONTAL_ALIGNMENT_LEFT, -1, kit.body_size()).x
 	var caption: String = str(column.get("title", "")).to_upper()
 	var title: float = kit.bold().get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, kit.size_small - 1).x
 	return ceilf(maxf(figures, title)) + 4.0

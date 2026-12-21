@@ -29,7 +29,6 @@ func _run() -> void:
 	for page in [&"general", &"gameplay", &"video", &"audio", &"controls", &"advanced"]:
 		menu.open(page)
 		await _shot("menu_%s" % page)
-	await _server_shots(menu)
 
 	for theme_id in [&"ember", &"violet", &"classic", &"paper", &"contrast"]:
 		var _t := settings.set_value(&"ui_theme", theme_id)
@@ -42,16 +41,7 @@ func _run() -> void:
 			menu.help.close()
 	var _m := settings.set_value(&"ui_theme", &"console")
 
-	# A server that caps the view, hides a row and turns the flashlight off.
-	_demo.set("server_allows_flashlight", false)
-	var _fov := settings.set_value(&"field_of_view", 110)
-	var _rules := menu.apply_server_rules({"clamps": {"field_of_view": 95}, "rows_hidden": ["render_scale"], "leave_text": "Disconnect"})
-	menu.open(&"video")
-	await _shot("server_video")
-	menu.open(&"gameplay")
-	await _shot("server_gameplay")
-	menu.release_server_rules()
-	_demo.set("server_allows_flashlight", true)
+	await _server_shots(menu, settings)
 
 	# A key listening for its next press.
 	menu.open(&"controls")
@@ -112,8 +102,19 @@ func _run() -> void:
 	quit(0)
 
 
-## The Server page for an online player who is not an admin: both buttons there, greyed, with the reason.
-func _server_shots(menu: GSMenu) -> void:
+## A server's hold on the menu: its rules (a capped view, a hidden row, the flashlight off), then the Server page for an online player who is not an admin, both buttons there, greyed, with the reason.
+func _server_shots(menu: GSMenu, settings: GSSettingsManager) -> void:
+	# A server that caps the view, hides a row and turns the flashlight off.
+	_demo.set("server_allows_flashlight", false)
+	var _fov := settings.set_value(&"field_of_view", 110)
+	var _rules := menu.apply_server_rules({"clamps": {"field_of_view": 95}, "rows_hidden": ["render_scale"], "leave_text": "Disconnect"})
+	menu.open(&"video")
+	await _shot("server_video")
+	menu.open(&"gameplay")
+	await _shot("server_gameplay")
+	menu.release_server_rules()
+	_demo.set("server_allows_flashlight", true)
+
 	var checks: GDScript = load("res://examples/server_page_checks.gd")
 	var wb: Node = (checks.get(&"FakeWorkbench") as GDScript).new()
 	wb.set(&"granted", false)

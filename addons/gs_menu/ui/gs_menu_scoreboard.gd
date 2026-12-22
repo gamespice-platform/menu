@@ -89,6 +89,9 @@ var refresh_sec: float = 0.5
 ## Only the stock rows are kept: a game's [member build_row] is always called.
 var reuse_rows: bool = true
 
+## Writes a changed snapshot into the board on screen while its shape holds ([GSMenuScoreboardUpdate]); off rebuilds it each time. Needs [member reuse_rows].
+var update_in_place: bool = true
+
 ## The words under the rows for players on no team when there are teams.
 var spectators_title: String = "Spectating"
 
@@ -108,6 +111,7 @@ const _PLAIN := {}
 var _feed: Object = null
 var _frame: GSMenuScoreboardFrame = null
 var _flow: GSMenuScoreboardFlow = null
+var _update := GSMenuScoreboardUpdate.new()
 var _head: VBoxContainer = null
 var _body: VBoxContainer = null
 var _since := 0.0
@@ -156,6 +160,7 @@ func restyle(new_kit: GSMenuKit) -> void:
 		return
 	_live_rows.clear()
 	_row_pool.clear()
+	_update.reset()
 	remove_child(_cursor)
 	GSMenuKit.clear(self)
 	add_child(_cursor)
@@ -224,7 +229,7 @@ static func column_required(column: Dictionary) -> bool:
 ## so any subset lays out the same way.
 func visible_columns() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	for c in columns:
+	for c: Dictionary in columns:
 		if not column_hidden(c):
 			out.append(c)
 	return out
@@ -233,7 +238,7 @@ func visible_columns() -> Array[Dictionary]:
 ## The columns a player is offered a switch for: titled and not required.
 func optional_columns() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	for c in columns:
+	for c: Dictionary in columns:
 		if not column_required(c) and str(c.get("title", "")) != "":
 			out.append(c)
 	return out
@@ -290,7 +295,7 @@ func _changed_columns() -> void:
 
 func hidden_keys() -> PackedStringArray:
 	var out := PackedStringArray()
-	for c in columns:
+	for c: Dictionary in columns:
 		if column_hidden(c):
 			out.append(str(c.get("key", "")))
 	return out
@@ -414,7 +419,7 @@ func teams(snap: Variant = null) -> Array:
 
 func _signature(snap: Dictionary) -> int:
 	var keys := 0
-	for c in visible_columns():
+	for c: Dictionary in visible_columns():
 		keys = keys * 31 + hash(c.get("key", ""))
 	return [snap.hash(), keys, group_by, sort_by, side_by_side, title_text, spectators_title, kit.get_instance_id(), player_hidden.hash()].hash()
 
@@ -428,25 +433,38 @@ func redraw() -> void:
 	if sig == _drawn_sig and _body.get_child_count() > 0:
 		return
 	_drawn_sig = sig
+	var all := rows(snap)
+	var team_list := teams(snap)
+	if _update.apply(self, snap, all, team_list):
+		return
 	_harvest_rows()
 	GSMenuKit.clear(_body)
-	_redraw_body(snap)
+	_redraw_body(snap, all, team_list)
 	# Rows nobody needed this time (a player left) are freed, so none outlive the board.
 	for spare in _row_pool:
 		spare.queue_free()
 	_row_pool.clear()
 
 
-func _redraw_body(snap: Dictionary) -> void:
-	_lists.clear()
-
-	var header: Control = build_header.call(kit, snap) if build_header.is_valid() else _header(snap)
+func _draw_head(snap: Dictionary) -> void:  # perf-lint: allow untyped_array the snapshot is a plain dictionary
+	var header: Control = build_header.call(kit, snap) if build_header.is_valid() else _header(snap)  # perf-lint: allow dynamic_call the game's hook, twice a second at most
 	GSMenuKit.clear(_head)
 	if header != null:
 		_head.add_child(header)
 
-	var all := rows(snap)
-	var team_list := teams(snap)
+
+func _team_head(team: Dictionary, members: Array) -> Control:  # perf-lint: allow untyped_array rows are plain dictionaries, as everywhere in the board
+	return build_team_header.call(kit, team, members) if build_team_header.is_valid() else _flow.team_header(team, members)  # perf-lint: allow dynamic_call the game's hook, twice a second at most
+
+
+func _spectators_text(names: PackedStringArray) -> String:
+	var who := ", ".join(names)
+	return spectators_title + SPECTATORS_GAP + who
+
+
+func _redraw_body(snap: Dictionary, all: Array, team_list: Array) -> void:
+	_lists.clear()
+	_draw_head(snap)
 	if team_list.is_empty() or group_by == &"":
 		_body.add_child(_team_block({}, all))
 		_flow_lists(1)
@@ -484,9 +502,9 @@ func _redraw_body(snap: Dictionary) -> void:
 		if not _placed[i]:
 			_names.append(_as_text(all[i].get("name", "?")))
 	if not _names.is_empty():
-		var who := ", ".join(_names)
-		var line := kit.paragraph(spectators_title + SPECTATORS_GAP + who, kit.size_small, kit.palette.dim)
+		var line := kit.paragraph(_spectators_text(_names), kit.size_small, kit.palette.dim)
 		line.name = "Spectators"
+		_update.spectators = line
 		_body.add_child(line)
 
 
@@ -560,11 +578,10 @@ func _team_block(team: Dictionary, members: Array) -> Control:
 	block.add_theme_constant_override(&"separation", 2 if kit.dense() else 4)
 	block.name = "Team_%s" % str(team.get("id", "all")) if not team.is_empty() else "Players"
 
-	if not team.is_empty():
-		var head: Control = build_team_header.call(kit, team, members) if build_team_header.is_valid() \
-			else _flow.team_header(team, members)
-		if head != null:
-			block.add_child(head)
+	var head: Control = _team_head(team, members) if not team.is_empty() else null
+	if head != null:
+		block.add_child(head)
+	_update.built(block, head)
 
 	block.add_child(_column_titles())
 	if kit.dense():
@@ -602,7 +619,7 @@ func _column_titles() -> Control:
 	pad.add_theme_constant_override(&"margin_left", kit.card_pad_x() + ROW_PAD)
 	pad.add_theme_constant_override(&"margin_right", kit.card_pad_x() + ROW_PAD)
 	pad.add_child(line)
-	for c in visible_columns():
+	for c: Dictionary in visible_columns():
 		var l := kit.label(str(c.get("title", "")), kit.size_small - 1, kit.palette.dim, true)
 		if kit.ghost():
 			l.text = l.text.to_upper()
@@ -629,7 +646,7 @@ func _row(row: Dictionary) -> Control:
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	line.add_theme_constant_override(&"separation", 6 if kit.ghost() else 12)
 	panel.add_child(line)
-	for c in visible_columns():
+	for c: Dictionary in visible_columns():
 		var cell := _cell(c, row)
 		_look.size_cell(cell, c)
 		line.add_child(cell)
@@ -660,7 +677,7 @@ func _harvest_rows() -> void:
 
 func _columns_sig() -> int:
 	var keys := kit.get_instance_id()
-	for c in visible_columns():
+	for c: Dictionary in visible_columns():
 		keys = keys * 31 + hash(c.get("key", "")) * 7 + hash(c.get("kind", KIND_TEXT))
 	return keys
 
@@ -671,36 +688,11 @@ func _stock_row(row: Dictionary) -> Control:
 	var panel: PanelContainer = null
 	if not _row_pool.is_empty():
 		panel = _row_pool.pop_back()
-		_refill(panel, row)
+		_update.refill(self, panel, row)
 	else:
 		panel = _row(row)
 	_live_rows.append(panel)
 	return panel
-
-
-## Writes [param row] into a row [method _row] built earlier for the same columns: what it would have built, without new Controls for text.
-func _refill(panel: PanelContainer, row: Dictionary) -> void:
-	var you := bool(row.get("you", false))
-	if bool(panel.get_meta(&"gs_you", false)) != you:
-		panel.set_meta(&"gs_you", you)
-		panel.add_theme_stylebox_override(&"panel", _row_box(you))
-	var line := panel.get_child(0) as HBoxContainer
-	var cols := visible_columns()
-	for i in range(cols.size()):
-		var c: Dictionary = cols[i]
-		var old := line.get_child(i) as Control
-		var kind := StringName(c.get("kind", KIND_TEXT))
-		if kind == KIND_CUSTOM or kind == KIND_AVATAR or not (old is Label):
-			var cell := _cell(c, row)
-			_look.size_cell(cell, c)
-			line.add_child(cell)
-			line.move_child(cell, i)
-			line.remove_child(old)
-			old.queue_free()
-			continue
-		var l := old as Label
-		l.text = _cell_text(c, row)
-		l.add_theme_color_override(&"font_color", _cell_colour(c, row))
 
 
 func _cell(column: Dictionary, row: Dictionary) -> Control:

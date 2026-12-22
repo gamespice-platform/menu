@@ -53,6 +53,7 @@ func _run() -> void:
 	await load("res://examples/wheel_checks.gd").run(self)
 	await load("res://examples/scoreboard_scroll_checks.gd").run(self)
 	await load("res://examples/scoreboard_flow_checks.gd").run(self)
+	load("res://examples/scoreboard_update_checks.gd").run(self)
 	await load("res://examples/team_screen_scroll_checks.gd").run(self)
 	await load("res://examples/stats_checks.gd").run(self)
 	await load("res://examples/graphics_checks.gd").run(self)

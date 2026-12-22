@@ -93,6 +93,7 @@ var reuse_rows: bool = true
 var spectators_title: String = "Spectating"
 
 var snapshot: Dictionary = {}
+var _cursor := preload("gs_menu_scoreboard_cursor.gd").new()
 
 ## What the player chose, by column key: true hides it, false shows it even when the game's column says `"hidden": true`.
 ## Keyed by column key, not position or title, so a game that reorders or retitles columns keeps every choice.
@@ -145,6 +146,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	visible = false
 	_build()
+	add_child(_cursor)
 
 
 func restyle(new_kit: GSMenuKit) -> void:
@@ -154,7 +156,9 @@ func restyle(new_kit: GSMenuKit) -> void:
 		return
 	_live_rows.clear()
 	_row_pool.clear()
+	remove_child(_cursor)
 	GSMenuKit.clear(self)
+	add_child(_cursor)
 	_build()
 	if visible:
 		redraw()
@@ -312,8 +316,13 @@ func show_snapshot(snap: Dictionary) -> void:
 		redraw()
 
 
+func is_sticky() -> bool:
+	return _cursor.is_pointer_mode()
+
+
 func open() -> void:
 	if visible:
+		if is_sticky(): close() # The key again puts away a board a right-click kept up.
 		return
 	visible = true
 	if _feed != null and _feed.has_method(&"want_scoreboard"):
@@ -330,6 +339,7 @@ func close() -> void:
 	if not visible:
 		return
 	visible = false
+	if is_sticky(): _cursor.release()
 	if _feed != null and _feed.has_method(&"want_scoreboard"):
 		var _told: Variant = _feed.call(&"want_scoreboard", false)
 	closed.emit()

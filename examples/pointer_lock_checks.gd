@@ -3,7 +3,7 @@ extends RefCounted
 const Selftest := preload("res://examples/menu_selftest.gd")
 
 ## A browser refuses a pointer lock asked for right after the user left it, as an uncaught
-## SecurityError (footage 2026-12-20). The menu waits out the cooldown before it recaptures.
+## SecurityError. The menu waits out the cooldown before it recaptures.
 
 ## Shaped like the map editor's window: it frees the pointer on purpose and keeps Escape.
 class FakeEditor extends Node:

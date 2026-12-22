@@ -811,7 +811,7 @@ func handle_event(event: InputEvent) -> bool:
 	# The scoreboard is HELD: it goes away on the release, whatever else is going on — a
 	# board left up because the release arrived while the chat line had the keyboard is a
 	# board the player cannot get rid of.
-	if scoreboard != null and scoreboard.is_open() and _is_scoreboard_key(event) and not event.is_pressed():
+	if scoreboard != null and scoreboard.is_open() and _is_scoreboard_key(event) and not event.is_pressed() and not scoreboard.is_sticky():
 		scoreboard.close()
 		return true
 

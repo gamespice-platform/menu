@@ -265,11 +265,8 @@ const THEME_DEFAULT_VERSION := 1
 const THEME_OLD_DEFAULTS: Array[String] = ["midnight"]
 
 
-## One-time move of a saved theme that is the old default onto the current one.
-## The document stores every value, so a saved "midnight" cannot be told from a choice, and the
-## account copy beats the document's own default tracking; a player who never opened the Theme row
-## would stay on Midnight for ever. Each player is checked once per [constant THEME_DEFAULT_VERSION]
-## (the flag is an account setting), and a theme picked afterwards is kept. Returns true when it moved the theme.
+## One-time move of a saved theme that is the old default onto the current one. The document stores every value, so a saved "midnight" cannot be told from a choice, and the account copy beats the document's own default tracking.
+## Each player is checked once per [constant THEME_DEFAULT_VERSION] (the flag is an account setting), and a theme picked afterwards is kept. Returns true when it moved the theme.
 static func migrate_theme_default(m: GSSettingsManager, themes: GSMenuThemes = null) -> bool:
 	if m == null or m.schema == null or not m.schema.has(THEME_DEFAULT_KEY) or not m.schema.has(&"ui_theme"):
 		return false

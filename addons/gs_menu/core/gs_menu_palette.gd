@@ -133,6 +133,7 @@ func hud_theme(accent: Theme = null) -> Theme:
 		&"plate": hud_plate, &"plate_edge": hud_edge, &"text": hud_text, &"dim": hud_detail,
 		&"low": hud_behind, &"good": hud_ahead, &"highlight": hud_highlight, &"ink": hud_ink,
 		&"keycap": hud_keycap, &"keycap_text": hud_keycap_text, &"keycap_edge": hud_keycap_edge,
+		&"accent": self.accent,
 	}, {&"team_fill": roundi(hud_team_fill * 100.0)})
 	if accent != null:
 		t.merge_with(accent)

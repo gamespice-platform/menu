@@ -61,6 +61,10 @@ static func run(host: Selftest) -> void:
 	var on_row := menu.find_row(&"server_http_on")
 	var off_row := menu.find_row(&"server_http_off")
 	host._check(open_row.is_shown(null) and not ed_row.is_shown(null), "the Workbench button is there; the map editor's is not without one")
+	var button := Button.new()
+	GSMenuKit.new().dress_row_button(button, false)
+	host._check(button.has_theme_stylebox_override(&"normal"), "a row's button is filled at rest, not only on hover")
+	button.free()
 	host._check(on_row.is_shown(null) and not off_row.is_shown(null), "the web interface offers Turn on while it is off")
 	wb.http = true
 	host._check(off_row.is_shown(null) and not on_row.is_shown(null), "and Turn off while it is on")

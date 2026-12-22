@@ -536,8 +536,7 @@ func _draw_row(card: VBoxContainer, row: GSMenuRow) -> void:
 			var b := Button.new()
 			b.text = row.button_text
 			b.disabled = not row.is_enabled()
-			if row.danger:
-				b.add_theme_color_override(&"font_color", kit.palette.danger)
+			kit.dress_row_button(b, row.danger)
 			if row.on_press.is_valid():
 				b.pressed.connect(func() -> void: row.on_press.call())
 			control = b

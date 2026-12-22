@@ -284,6 +284,16 @@ func theme() -> Theme:
 	return t
 
 
+## A settings row's own button is filled and edged, so it reads as a button where the theme's are bare.
+func dress_row_button(b: Button, danger: bool) -> void:
+	var p := palette
+	var pad := Vector4(16, 6, 16, 6)
+	var r := GHOST_RADIUS if ghost() else radius_small
+	b.add_theme_stylebox_override(&"normal", box(Color(p.text, 0.14), r, Color(p.text, 0.26), 1, pad))
+	b.add_theme_stylebox_override(&"hover", box(Color(p.text, 0.23), r, Color(p.text, 0.4), 1, pad))
+	b.add_theme_color_override(&"font_color", p.danger if danger else p.text)
+
+
 func _tooltip(t: Theme) -> void:
 	var p := palette
 	t.set_color(&"font_color", &"TooltipLabel", p.text)

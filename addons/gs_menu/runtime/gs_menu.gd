@@ -324,20 +324,7 @@ func _build_menu_button() -> void:
 	menu_button.name = "MenuButton"
 	menu_button.focus_mode = Control.FOCUS_NONE
 	menu_button.custom_minimum_size = Vector2(96, 52)
-	var where := config.menu_button_corner
-	var right := where == &"top_right" or where == &"bottom_right"
-	var top := where == &"top_right" or where == &"top_left"
-	menu_button.set_anchors_preset(
-		(Control.PRESET_TOP_RIGHT if right else Control.PRESET_TOP_LEFT) if top
-		else (Control.PRESET_BOTTOM_RIGHT if right else Control.PRESET_BOTTOM_LEFT))
-	menu_button.grow_horizontal = Control.GROW_DIRECTION_BEGIN if right else Control.GROW_DIRECTION_END
-	menu_button.grow_vertical = Control.GROW_DIRECTION_END if top else Control.GROW_DIRECTION_BEGIN
-	var x := -14.0 if right else 14.0
-	var y := 14.0 if top else -14.0
-	menu_button.offset_left = x
-	menu_button.offset_right = x
-	menu_button.offset_top = y
-	menu_button.offset_bottom = y
+	GSMenuPointerLock.pin_to_corner(menu_button, config.menu_button_corner)
 	menu_button.pressed.connect(open)
 	GSMenuNetStat.add_chip(self, menu_button)
 
@@ -733,7 +720,7 @@ func _on_opened() -> void:
 func _on_closed() -> void:
 	if any_open():
 		return
-	if manage_pointer and not _modal_pointing():
+	if manage_pointer and not GSMenuPointerLock.modal(self, &"is_pointer_mode"):
 		var now := Time.get_ticks_msec()
 		var wait := GSMenuPointerLock.wait_msec(GSPlatform.is_web(), maxi(_opened_msec, _lock_lost_msec), now)
 		if wait > 0:
@@ -889,8 +876,8 @@ func handle_event(event: InputEvent) -> bool:
 
 ## The keys that open something while nothing is open.
 func _handle_closed(event: InputEvent, escape: bool) -> bool:
-	# A window that owns Escape (the map editor) owns the menu's other keys too: Tab, M and H are its own there.
-	if _modal_owns_escape():
+	# A window that owns Escape (the map editor) owns Tab, M and H too.
+	if GSMenuPointerLock.modal(self, &"owns_escape"):
 		return false
 	if _is_scoreboard_key(event):
 		if scoreboard != null:
@@ -949,7 +936,7 @@ func _watch_pointer() -> void:
 	_was_captured = captured
 
 	if _capture_at_msec > 0 and Time.get_ticks_msec() >= _capture_at_msec:
-		if any_open() or _modal_pointing():
+		if any_open() or GSMenuPointerLock.modal(self, &"is_pointer_mode"):
 			_capture_at_msec = 0
 		else:
 			_capture_pointer_now()
@@ -965,7 +952,7 @@ func _watch_pointer() -> void:
 		return
 
 	# Freed by a window that owns it (the map editor's cursor), not lost by the browser.
-	if _modal_up():
+	if GSMenuPointerLock.modal_up(self):
 		_lock_seen = false
 		return
 
@@ -973,29 +960,6 @@ func _watch_pointer() -> void:
 			and not (busy.is_valid() and bool(busy.call())):
 		_lock_seen = false
 		open()
-
-
-## A node in [code]gs_pointer_modal[/code] that has freed the pointer now. Duck-typed, so this names no addon.
-func _modal_pointing() -> bool:
-	return _modal(&"is_pointer_mode")
-
-
-## A node in the group that keeps Escape to itself while it is open.
-func _modal_owns_escape() -> bool:
-	return _modal(&"owns_escape")
-
-
-func _modal_up() -> bool:
-	return _modal_pointing() or _modal_owns_escape()
-
-
-func _modal(method: StringName) -> bool:
-	if not is_inside_tree():
-		return false
-	for node in get_tree().get_nodes_in_group(&"gs_pointer_modal"):
-		if node.has_method(method) and bool(node.call(method)):
-			return true
-	return false
 
 
 ## Forget a lock seen: the game freed the pointer on purpose (a chat line, a loading screen)

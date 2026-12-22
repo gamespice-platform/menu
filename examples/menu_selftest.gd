@@ -3,7 +3,7 @@ extends "res://examples/menu_selftest_keys.gd"
 ## Exercises gs-menu with no game: the data model, stock settings and what applies them, the bindings table, the screens, the facade's keys, and what a server may do.
 ## CHECKS is the guard the section counter cannot be: a script error aborts that test, not the run, and only the total notices checks that never ran.
 const SECTIONS := 42
-const CHECKS := 653
+const CHECKS := 654
 
 
 func _ready() -> void:
@@ -1059,6 +1059,14 @@ func _test_theme_default_migration() -> void:
 	_check(not GSMenuStock.migrate_theme_default(m2, themes) and m2.get_string(&"ui_theme") == "paper", "another saved theme is kept")
 	_check(m2.get_int(GSMenuStock.THEME_DEFAULT_KEY) == GSMenuStock.THEME_DEFAULT_VERSION, "and the player is marked as checked")
 	m2.queue_free()
+	var m3 := _old_document_manager(GSMenuStock.declare(GSSettingsSchema.new()), {"ui_theme": "midnight"})
+	var menu := GSMenu.new()
+	menu.settings = m3
+	add_child(menu)
+	_check(menu.setup().ok and menu.palette().id == &"console" and m3.get_string(&"ui_theme") == "console",
+		"a game with settings of its own gets the move from the menu")
+	menu.queue_free()
+	m3.queue_free()
 
 
 func _medkit_keys() -> GSMenuBindings:

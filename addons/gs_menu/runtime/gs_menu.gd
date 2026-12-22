@@ -158,6 +158,7 @@ func setup() -> GSResult:
 
 	themes = config.make_themes(themes)
 	_check_theme_setting()
+	var _moved := GSMenuStock.migrate_theme_default(settings, themes)
 
 	if pages.is_empty():
 		pages = GSMenuStock.pages(config)

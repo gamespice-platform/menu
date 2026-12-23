@@ -74,6 +74,16 @@ func _exit_tree() -> void:
 	_viewport = null
 
 
+## The scrolled view in the canvas, for hit-testing a click.
+func scroll_rect() -> Rect2:
+	return _scroll.get_global_rect()
+
+
+## Scrolls the rows by [param pixels], down when positive.
+func scroll_by(pixels: float) -> void:
+	_scroll.scroll_vertical += int(pixels)
+
+
 ## The header takes the scrollbar's width as a right margin so its columns meet the rows'.
 func _fit_bar() -> void:
 	var bar := _scroll.get_v_scroll_bar()

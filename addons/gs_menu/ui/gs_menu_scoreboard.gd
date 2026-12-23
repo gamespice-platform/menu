@@ -97,6 +97,8 @@ var spectators_title: String = "Spectating"
 
 var snapshot: Dictionary = {}
 var _cursor := preload("gs_menu_scoreboard_cursor.gd").new()
+## What clicking a row does while the board is sticky.
+var players := GSMenuScoreboardPlayers.new(self)
 
 ## What the player chose, by column key: true hides it, false shows it even when the game's column says `"hidden": true`.
 ## Keyed by column key, not position or title, so a game that reorders or retitles columns keeps every choice.
@@ -350,6 +352,11 @@ func close() -> void:
 	closed.emit()
 
 
+## The hold key was let go: closes the board unless a right-click made it sticky.
+func release() -> void:
+	if not is_sticky(): close()
+
+
 func is_open() -> bool:
 	return visible
 
@@ -599,6 +606,7 @@ func _team_block(team: Dictionary, members: Array) -> Control:
 	for r in members:
 		var drawn: Control = build_row.call(kit, r, visible_columns()) if build_row.is_valid() else _stock_row(r)
 		if drawn != null:
+			drawn.set_meta(&"gs_row", r)
 			list.add_child(drawn)
 	return block
 

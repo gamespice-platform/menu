@@ -118,6 +118,7 @@ func _team_heads(board: GSMenuScoreboard, team_list: Array) -> void:
 
 ## Writes [param row] into a row the board built earlier for the same columns: what it would have built, touching only what changed.
 func refill(board: GSMenuScoreboard, panel: PanelContainer, row: Dictionary) -> void:
+	panel.set_meta(&"gs_row", row)
 	var you := bool(row.get("you", false))
 	if bool(panel.get_meta(&"gs_you", false)) != you:
 		panel.set_meta(&"gs_you", you)

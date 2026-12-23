@@ -344,7 +344,8 @@ func restore() -> bool:
 
 
 func _remember(picks: Dictionary) -> void:
-	_file_choice(picks, int(Time.get_unix_time_from_system() * 1000.0))
+	# Past the last stamp too: one adopted from a machine whose clock runs ahead would beat this choice.
+	_file_choice(picks, maxi(int(Time.get_unix_time_from_system() * 1000.0), remembered_at() + 1))
 	if _loadout_sync != null:
 		_loadout_sync.touched()
 

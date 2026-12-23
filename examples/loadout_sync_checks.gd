@@ -64,6 +64,12 @@ static func run(host: Node) -> void:
 	late.remember_as(GAME, "second")
 	host._check(late.remembered() == {"primary": "launcher"}, "a loadout set up after the sign-in has the choice at once")
 
+	here._remember({"primary": "pistol"})
+	await sync.sync()
+	section = auth.document["loadouts"]
+	host._check(here.remembered() == {"primary": "pistol"} and section.get(GAME) == {"primary": "pistol"},
+		"a choice made here afterwards wins, though the other machine's clock runs ahead")
+
 	auth.document = {"loadouts": {"other": {"primary": "bow"}}}
 	auth.signed_in.emit(null)
 	await sync.sync()

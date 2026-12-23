@@ -30,7 +30,7 @@ var _mono: Font = null
 
 ## The UI face of the console look: gs-core's Inter. Loaded by path, so an older gs-core without it still runs.
 const UI_FONT_PATH := "res://addons/gs_core/fonts/InterVariable.ttf"
-static var _ui_faces: Dictionary = {}
+static var _ui_faces: Dictionary[int, Font] = {}
 
 ## Monospace faces, tried in order, for a theme that asks for them ([member GSMenuPalette.mono]).
 const MONO_FACES: PackedStringArray = ["JetBrains Mono", "Fira Code", "Cascadia Mono", "Consolas", "DejaVu Sans Mono", "Menlo", "monospace"]

@@ -12,6 +12,9 @@ const COMMAND := "loadout"
 
 ## Where remembered choices live: one file, keyed by game and account.
 const REMEMBER_FILE := "user://gs_menu/loadouts.json"
+const LoadoutSync := preload("gs_menu_loadout_sync.gd")
+# When each choice was made, "game/account" to unix milliseconds, next to the games.
+const STAMPS_KEY := "_stamps"
 
 ## A choice was saved. [param result] is `{ok, text, now}`.
 signal saved(picks: Dictionary, result: Dictionary)
@@ -63,6 +66,7 @@ var answer_timeout_sec: float = 4.0
 ## Remembering: the game and account a choice is filed under; "" game is off.
 var remember_game: String = ""
 var remember_account: String = "local"
+var _loadout_sync: LoadoutSync = null
 
 var last_offer: Dictionary = {}
 var last_result: Dictionary = {}
@@ -287,9 +291,11 @@ static func _failure_text(got: Variant, fallback: String) -> String:
 
 
 ## Files choices under [param game] and [param account] from now on. "" game turns it off.
+## Signed in, the choice also follows the player's account to their other machines.
 func remember_as(game: String, account: String = "local") -> void:
 	remember_game = game
 	remember_account = account if account != "" else "local"
+	_loadout_sync = LoadoutSync.new(self) if game != "" else null
 
 
 ## What this account chose last time in this game: slot id to item id, or empty.
@@ -302,6 +308,17 @@ func remembered() -> Dictionary:
 		return {}
 	var picks: Variant = (games as Dictionary).get(remember_account, {})
 	return (picks as Dictionary).duplicate() if picks is Dictionary else {}
+
+
+## When [method remembered] was chosen, unix milliseconds; 1 for a choice an older build filed.
+func remembered_at() -> int:
+	var stamps: Variant = _read_file().get(STAMPS_KEY)
+	return int((stamps as Dictionary).get(_stamp_id(), 1)) if stamps is Dictionary else 1
+
+
+## Files a choice this account made on another machine. [method restore] sends it at the next join.
+func adopt_remembered(picks: Dictionary, stamp: int) -> void:  # perf-lint: allow untyped_array picks are plain, as in _remember
+	_file_choice(picks, stamp)
 
 
 ## Sends the remembered choice again (solo to [member choose_fn], connected to the server), quietly:
@@ -327,10 +344,23 @@ func restore() -> bool:
 
 
 func _remember(picks: Dictionary) -> void:
+	_file_choice(picks, int(Time.get_unix_time_from_system() * 1000.0))
+	if _loadout_sync != null:
+		_loadout_sync.touched()
+
+
+func _stamp_id() -> String:
+	return "%s/%s" % [remember_game, remember_account]
+
+
+func _file_choice(picks: Dictionary, stamp: int) -> void:  # perf-lint: allow untyped_array picks are plain, as in _remember
 	if remember_game == "" or picks.is_empty():
 		return
 	var all := _read_file()
-	var games: Dictionary = all.get(remember_game, {}) if all.get(remember_game) is Dictionary else {}
+	var stamps: Dictionary = all.get(STAMPS_KEY, {}) if all.get(STAMPS_KEY) is Dictionary else {}  # perf-lint: allow untyped_array parsed JSON
+	stamps[_stamp_id()] = stamp
+	all[STAMPS_KEY] = stamps
+	var games: Dictionary = all.get(remember_game, {}) if all.get(remember_game) is Dictionary else {}  # perf-lint: allow untyped_array parsed JSON
 	games[remember_account] = picks.duplicate()
 	all[remember_game] = games
 	var dir := REMEMBER_FILE.get_base_dir()

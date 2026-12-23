@@ -1,0 +1,177 @@
+extends Node
+## One visit to a server from a native build, the join half of the web shell: a `GSClientLink`
+## named "Server" (RPCs route by node path), a game root beside it, and, when this player hosts,
+## the child server's process. Freeing the session leaves the server and stops that process.
+
+## The visit is over, with why ("" when the player left).
+signal ended(reason: String)
+
+const CLASSES := preload("gs_native_class.gd")
+const HOST := preload("gs_native_host.gd")
+const STYLE := "res://addons/gs_menu/start/gs_start_style.gd"
+const HOST_WAIT_SEC := 90.0
+
+## The menu's theme, for the status line and Leave.
+var theme: Theme = null
+var player_name: String = "Player"
+
+var _link: Node = null
+var _game: Node = null
+var _status: Label = null
+var _leave: Button = null
+var _server: Dictionary = {}
+var _since_beat: float = 0.0
+var _over: bool = false
+
+
+func _ready() -> void:
+	get_tree().set_multiplayer(MultiplayerAPI.create_default_interface(), get_path())
+	_game = Node.new()
+	_game.name = "Game"
+	add_child(_game)
+	_build_overlay()
+
+
+func _exit_tree() -> void:
+	_stop_server()
+	if _link != null and _link.has_method(&"disconnect_from_server"):
+		_link.call(&"disconnect_from_server", "left")
+	get_tree().set_multiplayer(null, get_path())
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func _process(delta: float) -> void:
+	_since_beat += delta
+	if _since_beat >= 2.0 and not _server.is_empty():
+		_since_beat = 0.0
+		HOST.touch(_server["beat"])
+	# Only while the cursor is free: in a game that captured it, its own menu frees it first.
+	_leave.visible = Input.mouse_mode == Input.MOUSE_MODE_VISIBLE
+
+
+## A server browser's or quick play's target: `host`, `port`, `transport`, `password`.
+func join(target: Dictionary) -> void:
+	var address := "%s:%d" % [str(target.get("host", "")), int(target.get("port", 0))]
+	var transport := str(target.get("transport", ""))
+	if transport == "ws" or transport == "wss":
+		address = "%s://%s" % [transport, address]
+	await _connect(address, str(target.get("password", "")), transport == "udp")
+
+
+## A server of this player's own, joined once it answers. [param settings] as [method HOST.start].
+func host(settings: Dictionary) -> void:
+	_status.text = "Starting the server…"
+	_server = HOST.start(settings)
+	if _server.is_empty():
+		_end("The server did not start.")
+		return
+	var deadline := Time.get_ticks_msec() + int(HOST_WAIT_SEC * 1000.0)
+	while not FileAccess.file_exists(_server["ready"]):
+		if Time.get_ticks_msec() > deadline or not OS.is_process_running(_server["pid"]):
+			_end("The server did not start. Its log is in %s." % OS.get_user_data_dir().path_join("logs"))
+			return
+		await get_tree().create_timer(0.25).timeout
+		if _over:
+			return
+	var answer := FileAccess.get_file_as_string(_server["ready"])
+	if answer != "ok":
+		_end(answer)
+		return
+	var web: bool = settings.get("web_clients", false)
+	var bind := str(settings.get("bind_ip", ""))
+	if bind == "" or bind == "*" or bind == "0.0.0.0" or bind == "::":
+		bind = "127.0.0.1"
+	var port := int(settings.get("port", 6070))
+	await _connect("%s:%d" % [bind, port], str(settings.get("password", "")), true)
+	var notes := PackedStringArray()
+	if web:
+		notes.append("Browsers join on port %d (ws, no TLS)." % int(settings.get("web_port", 6065)))
+	if settings.get("register_tmc", false):
+		notes.append("This server is not listed in TMC's browser; run ./server from gs-server-deploy for that.")
+	if not _over:
+		_status.text = " ".join(notes)
+
+
+func _connect(address: String, password: String, udp: bool) -> void:
+	var link_script := CLASSES.find("GSClientLink")
+	var ref_script := CLASSES.find("GSNodeRef")
+	if link_script == null or ref_script == null:
+		_end("This build cannot join servers: GameSpice Server is not in it.")
+		return
+	# A public server runs its game as a pack, which needs a content client to fetch and mount.
+	var content := CLASSES.find("GSGameStandaloneContent")
+	if content != null:
+		content.call(&"install", self)
+
+	_status.text = "Connecting to %s…" % address
+	_link = link_script.new()
+	_link.name = "Server"
+	_link.set(&"player_name", player_name)
+	if udp:
+		_link.set(&"transport_preference", "udp")
+	_link.set(&"game_root_ref", ref_script.call(&"of_path", _game.get_path()))
+	add_child(_link)
+	_link.connect(&"phase_changed", func(_phase: int, text: String) -> void: _status.text = text)
+	_link.connect(&"download_progress",
+			func(fraction: float, text: String) -> void: _status.text = "%s %d%%" % [text, int(fraction * 100.0)])
+	_link.connect(&"spawned", _on_spawned)
+	_link.connect(&"disconnected", func(reason: String) -> void: _end.call_deferred("Disconnected: %s" % reason))
+
+	var result: Object = await _link.call(&"connect_to_server", address, password)
+	if not _over and not result.get(&"ok"):
+		var error := result.get(&"error") as Object
+		_end("Could not connect: %s" % (str(error.get(&"message")) if error != null else "unknown error"))
+
+
+func _on_spawned() -> void:
+	_status.text = ""
+	if _game.get_child_count() > 0:
+		return  # The link built the server's pack.
+	if str(_link.get(&"server_content_id")) != "":
+		_end.call_deferred("The server's game could not be loaded.")
+		return
+	# No pack: the server runs this build's own game.
+	var scene := load(str(ProjectSettings.get_setting("application/run/main_scene"))) as PackedScene
+	var game: Node = scene.instantiate() if scene != null else null
+	if game == null or not &"link" in game:
+		if game != null:
+			game.free()
+		_end.call_deferred("This game cannot join that server.")
+		return
+	game.set(&"link", _link)
+	_game.add_child(game)
+
+
+func _end(reason: String) -> void:
+	if _over:
+		return
+	_over = true
+	ended.emit(reason)
+
+
+func _stop_server() -> void:
+	if not _server.is_empty() and OS.is_process_running(_server["pid"]):
+		var _killed := OS.kill(_server["pid"])
+	_server = {}
+
+
+func _build_overlay() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 100
+	add_child(layer)
+	var box := VBoxContainer.new()
+	box.theme = theme
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(box)
+	box.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	_leave = (load(STYLE) as GDScript).call(&"button", "Leave server") if ResourceLoader.exists(STYLE) else Button.new()
+	_leave.text = "Leave server"
+	_leave.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_leave.focus_mode = Control.FOCUS_NONE
+	_leave.pressed.connect(_end.bind(""))
+	box.add_child(_leave)
+	_status = Label.new()
+	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_status.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(_status)

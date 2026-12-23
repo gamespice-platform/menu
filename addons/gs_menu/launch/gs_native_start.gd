@@ -1,5 +1,6 @@
 extends Control
-## The first scene of a game's exported build: the start menu, then the game.
+## The first scene of a game's exported build: the start menu, then the game. Also the entry of the
+## self-hosted server's child process ([code]gs_native_host.gd[/code]).
 ##
 ## A game's one line, in `project.godot` under `[application]`:
 ## [codeblock]
@@ -7,6 +8,7 @@ extends Control
 ## [/codeblock]
 ## and its data in `res://game/start.json`: `name`, `id`, `settings` (the game's settings namespace),
 ## `settings_dir` (only when it is not the default) and `bots` (the solo default; absent, no option).
+## Hosting needs `server_scene` and `module` (as in `game.yml`); `max_players` is optional.
 ##
 ## The editor keeps `run/main_scene` (only exports have the `template` feature). A web, headless or
 ## dedicated build, and any launch with user args (`-- --bots 4`, `-- --solo`), goes straight in.
@@ -14,18 +16,30 @@ extends Control
 const DATA := "res://game/start.json"
 const MENU := "res://addons/gs_menu/start/gs_start_menu.gd"
 const STYLE := "res://addons/gs_menu/start/gs_start_style.gd"
-
-const NO_SERVERS := "This build plays solo. To join a server, use the GameSpice web player."
-const NO_HOSTING := "Hosting is not in this build. Run ./server from gs-server-deploy on Linux or macOS."
+const SESSION := preload("gs_native_session.gd")
+const HOST := preload("gs_native_host.gd")
+const CLASSES := preload("gs_native_class.gd")
+const AUTH_CONFIG := "res://client/auth.json"
 
 ## The solo bot count the game is started with; negative leaves the game's own.
 static var _bots: int = -1
 
 var _menu: Control = null
 var _note: Label = null
+var _data: Dictionary = {}
+var _auth: Node = null
+var _session: Node = null
+var _signing_in: bool = false
 
 
 func _ready() -> void:
+	var host_config := HOST.config_argument(OS.get_cmdline_user_args())
+	if host_config != "":
+		var server := HOST.new()
+		server.name = "Host"
+		server.setup(host_config)
+		add_child(server)
+		return
 	if goes_straight_in(OS.has_feature("web"), OS.has_feature("dedicated_server"),
 			DisplayServer.get_name(), OS.get_cmdline_user_args()) or not ResourceLoader.exists(MENU):
 		_enter_game.call_deferred()
@@ -64,24 +78,155 @@ func _open_menu() -> void:
 		# Exported: the .json is an imported resource.
 		var res: JSON = load(DATA) as JSON if ResourceLoader.exists(DATA) else null
 		data = res.data if res != null else {}
+	_data = data
+	_build_auth()
+	_show_menu()
+	if _auth != null:
+		_resume_sign_in()
+
+
+func _show_menu() -> void:
 	_menu = (load(MENU) as GDScript).new() as Control
 	add_child(_menu)
 	_menu.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_menu.connect(&"solo_requested", _on_solo)
-	_menu.connect(&"join_requested", func(_target: Dictionary) -> void: _refuse(NO_SERVERS))
-	_menu.connect(&"sign_in_requested", func() -> void: _refuse("Sign in from the GameSpice web player."))
+	_menu.connect(&"join_requested", _on_join)
+	_menu.connect(&"sign_in_requested", _on_sign_in)
 	_menu.connect(&"exit_requested", func() -> void: get_tree().quit())
-	_menu.call(&"setup", context_from(data as Dictionary))
+	var context := context_from(_data)
+	if _auth != null:
+		context["auth"] = _auth
+	_menu.call(&"setup", context)
+
+
+## The web shell's device-code sign-in: a code here, approved on the site in the player's browser.
+func _build_auth() -> void:
+	var client := CLASSES.find("GSAuthClient")
+	var config_script := CLASSES.find("GSAuthConfig")
+	if client == null or config_script == null:
+		return
+	_auth = client.new()
+	_auth.name = "Auth"
+	_auth.set(&"auto_sign_in", false)
+	var config: Resource = config_script.new()
+	config.set(&"client_name", str(_data.get("name", "GameSpice")))
+	_auth.set(&"config", config)
+	_auth.set(&"config_file", AUTH_CONFIG if FileAccess.file_exists(AUTH_CONFIG) else "")
+	add_child(_auth)
+
+
+func _resume_sign_in() -> void:
+	var restored: Object = await _auth.call(&"restore_session")
+	if restored.get(&"ok"):
+		_trust_first_party()
+
+
+## Which servers may be handed a join token; the site enforces the list again when minting.
+func _trust_first_party() -> void:
+	var result: Object = await _auth.call(&"get_app", "play/first-party")
+	if not result.get(&"ok") or not result.get(&"value") is Dictionary:
+		return
+	var config_script := CLASSES.find("GSAuthConfig")
+	var audiences := PackedStringArray()
+	for entry: Variant in (result.get(&"value") as Dictionary).get("audiences", []):
+		if config_script.call(&"is_audience", str(entry)):
+			audiences.append(str(entry))
+	(_auth.get(&"config") as Resource).set(&"first_party_audiences", audiences)
+
+
+## The menu's Sign in; pressed again while a code is showing, it cancels.
+func _on_sign_in() -> void:
+	if _auth == null:
+		_say("This build cannot sign in: GameSpice Auth is not in it.")
+		return
+	if _signing_in:
+		_auth.call(&"cancel_sign_in")
+		return
+	_signing_in = true
+	_say("Asking for a sign-in code…", "info")
+	_auth.connect(&"device_code_ready", _on_device_code, CONNECT_ONE_SHOT)
+	var result: Object = await _auth.call(&"start_device_login")
+	_signing_in = false
+	if _auth.is_connected(&"device_code_ready", _on_device_code):
+		_auth.disconnect(&"device_code_ready", _on_device_code)
+	if result.get(&"ok"):
+		_say("")
+		_trust_first_party()
+		return
+	var error := result.get(&"error") as Object
+	_say("Sign-in did not finish: %s" % (str(error.get(&"message")) if error != null else "unknown error"))
+
+
+func _on_device_code(user_code: String, uri: String, _expires_in: int) -> void:
+	_say("Enter the code %s at %s (Sign in again cancels)." % [user_code, uri], "info")
+	if uri.begins_with("https://") or uri.begins_with("http://"):
+		OS.shell_open(uri)
+
+
+func _on_join(target: Dictionary) -> void:
+	_open_session().join(target)
 
 
 func _on_solo(options: Dictionary) -> void:
+	var extra: Dictionary = options.get("extra", {})
 	if str(options.get("mode", "solo")) == "host":
-		_refuse(NO_HOSTING)
+		_host(options, extra)
 		return
-	_bots = int((options.get("extra", {}) as Dictionary).get("bot_quota", -1))
+	_bots = int(extra.get("bot_quota", -1))
 	if _bots >= 0 and not get_tree().node_added.is_connected(_apply_bots):
 		get_tree().node_added.connect(_apply_bots)
 	_enter_game()
+
+
+## Listing on TMC is the dedicated host's job (`./server`), so a native build's server is not listed.
+func _host(options: Dictionary, extra: Dictionary) -> void:
+	if str(_data.get("server_scene", "")) == "" or str(_data.get("module", "")) == "":
+		_say("Hosting is not set up for this game.")
+		return
+	var settings := options.duplicate()
+	var _had := settings.erase("extra")
+	settings["server_scene"] = str(_data["server_scene"])
+	settings["module"] = str(_data["module"])
+	settings["max_players"] = int(_data.get("max_players", 0))
+	settings["bots"] = int(extra.get("bot_quota", -1))
+	_open_session().host(settings)
+
+
+## Takes the menu down and puts a session up; the menu returns when it ends.
+func _open_session() -> SESSION:
+	if _session != null:
+		return _session as SESSION
+	var session := SESSION.new()
+	session.name = "Session"
+	session.theme = _menu.theme
+	session.player_name = _player_name()
+	session.ended.connect(_on_session_ended, CONNECT_DEFERRED)
+	_menu.queue_free()
+	_menu = null
+	if _note != null:
+		_note.queue_free()
+		_note = null
+	_session = session
+	add_child(session)
+	return session
+
+
+func _on_session_ended(reason: String) -> void:
+	if _session == null:
+		return
+	remove_child(_session)
+	_session.queue_free()
+	_session = null
+	_show_menu()
+	_say(reason)
+
+
+func _player_name() -> String:
+	if _auth != null and _auth.call(&"is_signed_in"):
+		var identity := _auth.call(&"identity") as Object
+		if identity != null and str(identity.get(&"display_name")) != "":
+			return str(identity.get(&"display_name"))
+	return "Player"
 
 
 ## The game reads `offline_bots` in `_ready`; this is set as the node enters, before that. Static:
@@ -97,7 +242,9 @@ func _enter_game() -> void:
 
 
 ## Said at the bottom of the menu, and on the play page's own status line when it has one.
-func _refuse(message: String) -> void:
+func _say(message: String, kind: String = "error") -> void:
+	if _menu == null:
+		return
 	if _note == null:
 		_note = Label.new()
 		_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -111,4 +258,4 @@ func _refuse(message: String) -> void:
 		return
 	for node: Node in _menu.find_children("*", "", true, false):
 		if node.has_method(&"options") and node.get(&"_status") is Label:
-			(load(STYLE) as GDScript).call(&"set_status", node.get(&"_status"), message, "error")
+			(load(STYLE) as GDScript).call(&"set_status", node.get(&"_status"), message, kind)

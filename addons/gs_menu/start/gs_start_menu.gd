@@ -303,6 +303,8 @@ func _show(id: String, args: Dictionary, forward: bool) -> void:
 	_title.text = _title_for(id)
 	_back_button.visible = id != ""
 	if from != to:
+		if from != null and from.has_method(&"on_hidden"):
+			from.call(&"on_hidden")
 		var slide := SLIDE if forward else -SLIDE
 		if from != null:
 			_animate(from, 0.0, -slide, false)

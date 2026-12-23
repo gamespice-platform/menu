@@ -11,13 +11,13 @@ static func toolbar(screen: GSMenuScreen) -> Control:
 	var narrow := screen._narrow
 	var p := kit.palette
 	var bar := PanelContainer.new()
-	var s := kit.box(Color(0, 0, 0, 0), 0, Color(0, 0, 0, 0), 0, Vector4(14, 8, 14, 8))
+	var s := kit.box(Color(0, 0, 0, 0), 0, Color(0, 0, 0, 0), 0, Vector4(16, 12, 14, 10))
 	s.border_color = p.line
 	s.border_width_bottom = 1
 	bar.add_theme_stylebox_override(&"panel", s)
 	var col := VBoxContainer.new()
 	col.name = "Sidebar"
-	col.add_theme_constant_override(&"separation", 6)
+	col.add_theme_constant_override(&"separation", 10)
 	bar.add_child(col)
 	var flame := kit.flame_strip()
 	if flame != null:
@@ -27,8 +27,7 @@ static func toolbar(screen: GSMenuScreen) -> Control:
 	top.add_theme_constant_override(&"separation", 10)
 	col.add_child(top)
 	var brand := screen.config.brand_name if screen.config.brand_name != "" else "Menu"
-	var heading := kit.label(brand, kit.size_small, p.accent, true)
-	heading.uppercase = true
+	var heading := kit.label(brand, kit.size_body + 3, p.text, true)
 	heading.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	top.add_child(heading)
 	var sub := kit.label(screen.subtitle, kit.size_small, p.dim)
@@ -50,8 +49,14 @@ static func toolbar(screen: GSMenuScreen) -> Control:
 	resume.name = "Resume"
 	resume.pressed.connect(screen.close)
 	resume.visible = not narrow
-	resume.add_theme_stylebox_override(&"normal", kit.box(Color(p.accent, 0.2), GSMenuKit.GHOST_RADIUS, Color(p.accent, 0.45), 1, Vector4(14, 3, 14, 3)))
-	resume.add_theme_color_override(&"font_color", p.text)
+	# The one solid button on the bar: filled accent, dark ink.
+	var ink := Color(0.04, 0.07, 0.1)
+	for state in [&"normal", &"hover", &"pressed"]:
+		var fill: Color = p.accent if state == &"normal" else p.accent.lightened(0.18)
+		resume.add_theme_stylebox_override(state, kit.box(fill, GSMenuKit.GHOST_RADIUS, Color(0, 0, 0, 0), 0, Vector4(18, 4, 18, 4)))
+	for state in [&"font_color", &"font_hover_color", &"font_focus_color", &"font_pressed_color"]:
+		resume.add_theme_color_override(state, ink)
+	resume.add_theme_font_override(&"font", kit.bold())
 	actions_row.add_child(resume)
 	if narrow:
 		col.add_child(actions_row)

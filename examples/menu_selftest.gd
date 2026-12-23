@@ -124,8 +124,9 @@ func _test_themes() -> void:
 		"Console takes the console's layout, and its pixel corner survives the round trip")
 	_check(not plain_kit.header_bar() and not plain_kit.dense() and plain_kit.corner() == plain_kit.radius,
 		"a theme without the layout tokens keeps cards, sidebar and the kit's corner")
-	_check(ghost_kit.base_font() == ghost_kit.table_font() and plain_kit.base_font() == ThemeDB.fallback_font,
-		"Console is monospace throughout, unless the game brings a face")
+	_check(ghost_kit.base_font() == ghost_kit.table_font() and not (ghost_kit.base_font() is SystemFont)
+		and ghost_kit.base_font() == GSMenuKit.ui_face(400) and plain_kit.base_font() == ThemeDB.fallback_font,
+		"Console draws in the UI face, not monospace, and a game's own face still wins")
 	var chip := ghost_kit.nav_button("x", ButtonGroup.new())
 	var bar_button := plain_kit.nav_button("x", ButtonGroup.new())
 	_check(chip.alignment == HORIZONTAL_ALIGNMENT_CENTER and bar_button.alignment == HORIZONTAL_ALIGNMENT_LEFT,

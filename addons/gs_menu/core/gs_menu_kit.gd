@@ -28,11 +28,15 @@ var size_small: int = 13
 var _bold: Font = null
 var _mono: Font = null
 
-## Faces for a number-heavy table, tried in order, when the theme is the console look ([member GSMenuPalette.ghost]).
+## The UI face of the console look: gs-core's Inter. Loaded by path, so an older gs-core without it still runs.
+const UI_FONT_PATH := "res://addons/gs_core/fonts/InterVariable.ttf"
+static var _ui_faces: Dictionary = {}
+
+## Monospace faces, tried in order, for a theme that asks for them ([member GSMenuPalette.mono]).
 const MONO_FACES: PackedStringArray = ["JetBrains Mono", "Fira Code", "Cascadia Mono", "Consolas", "DejaVu Sans Mono", "Menlo", "monospace"]
 
 ## The corner of a ghost button and a field, and of a solid button, in the console look.
-const GHOST_RADIUS := 6
+const GHOST_RADIUS := 8
 const PILL_RADIUS := 14
 
 
@@ -90,10 +94,9 @@ func card_pad_x() -> int:
 	return 8 if dense() else 18
 
 
-## The table face: a monospace system font in the console look, the kit's own face otherwise.
-## One object, made on first use.
+## The table face: monospace where the palette asks for it, else the base face.
 func table_font() -> Font:
-	return _mono_font() if ghost() or palette.mono >= 0.5 else base_font()
+	return _mono_font() if palette.mono >= 0.5 else base_font()
 
 
 ## The monospace system face. One object, made on first use.
@@ -106,15 +109,43 @@ func _mono_font() -> Font:
 	return _mono
 
 
+## Inter at [param weight] with even-width digits, or null where gs-core has no font.
+static func ui_face(weight: int) -> Font:
+	if _ui_faces.has(weight):
+		return _ui_faces[weight]
+	var file: Font = null
+	if ResourceLoader.exists(UI_FONT_PATH):
+		file = load(UI_FONT_PATH) as Font
+	elif FileAccess.file_exists(UI_FONT_PATH):
+		var raw := FontFile.new()
+		if raw.load_dynamic_font(UI_FONT_PATH) == OK:
+			file = raw
+	var face: FontVariation = null
+	if file != null:
+		face = FontVariation.new()
+		face.base_font = file
+		var server := TextServerManager.get_primary_interface()
+		face.variation_opentype = {server.name_to_tag("wght"): weight}  # perf-lint: allow alloc made once per weight, cached in _ui_faces
+		face.opentype_features = {server.name_to_tag("tnum"): 1}  # perf-lint: allow alloc made once per weight, cached in _ui_faces
+	_ui_faces[weight] = face
+	return face
+
+
 func base_font() -> Font:
 	if font != null:
 		return font
-	return _mono_font() if palette.mono >= 0.5 else ThemeDB.fallback_font
+	if palette.mono >= 0.5:
+		return _mono_font()
+	var face: Font = ui_face(400) if ghost() else null
+	return face if face != null else ThemeDB.fallback_font
 
 
 func bold() -> Font:
 	if bold_font != null:
 		return bold_font
+	# A real semibold where the face has one; emboldening smears it.
+	if font == null and ghost() and palette.mono < 0.5 and ui_face(600) != null:
+		return ui_face(600)
 	if _bold == null:
 		var v := FontVariation.new()
 		v.base_font = base_font()
@@ -475,14 +506,14 @@ func _chip_button(text: String, group: ButtonGroup) -> Button:
 	var p := palette
 	var b := Button.new()
 	b.text = text
-	b.custom_minimum_size = Vector2(0, maxi(28, touch_target))
+	b.custom_minimum_size = Vector2(0, maxi(30, touch_target))
 	b.focus_mode = Control.FOCUS_ALL
 	if group != null:
 		b.toggle_mode = true
 		b.button_group = group
-	var pad := Vector4(10, 3, 10, 3)
+	var pad := Vector4(12, 4, 12, 4)
 	var none := Color(0, 0, 0, 0)
-	var selected := box(Color(p.accent, 0.2), GHOST_RADIUS, Color(p.accent, 0.45), 1, pad)
+	var selected := box(Color(p.accent, 0.18), GHOST_RADIUS, none, 1, pad)
 	b.add_theme_stylebox_override(&"normal", box(none, GHOST_RADIUS, none, 1, pad))
 	b.add_theme_stylebox_override(&"hover", box(p.card_hover, GHOST_RADIUS, none, 1, pad))
 	b.add_theme_stylebox_override(&"pressed", selected)

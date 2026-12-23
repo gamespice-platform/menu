@@ -42,7 +42,7 @@ const STOCK: Array[Dictionary] = [
 		"hud_edge": [1, 1, 1, 0.12], "hud_ink": [0, 0, 0, 0.9], "hud_highlight": "#ffc857",
 		"hud_keycap": [0.11, 0.125, 0.16, 0.96], "hud_keycap_text": [0.93, 0.95, 0.98],
 		"hud_keycap_edge": [0.36, 0.78, 1.0, 0.5], "hud_team_fill": 0.35, "ghost": 1.0,
-		"header_bar": 1.0, "dense": 1.0, "mono": 1.0, "corner": 12,
+		"header_bar": 1.0, "dense": 1.0, "corner": 12,
 	},
 	{
 		"id": "midnight", "name": "Midnight",

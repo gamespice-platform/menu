@@ -1,8 +1,9 @@
 extends Control
-## Settings: the same screen as the game's in-game settings menu (GSMenuScreen), over the start menu.
-## It borrows the game's menu when there is one: context.settings_menu (a GSMenu or a
-## GSMenuSettings), or a GSMenu already in the tree. Otherwise it builds the stock settings on the
-## document named by context.settings_namespace (default game_id) and context.settings_directory.
+## Settings: the in-game settings screen (GSMenuScreen) over the start menu. It borrows the game's
+## menu (context.settings_menu, or a GSMenu in the tree), else builds the stock settings on
+## context.settings_namespace (default game_id) and context.settings_directory.
+
+const CHANNEL := "menu.start"
 
 var menu: Control = null
 
@@ -72,7 +73,7 @@ func _build_stock(context: Dictionary) -> void:
 	add_child(_own)
 	var loaded := _own.setup(null, false)
 	if not loaded.ok:
-		push_warning("gs_start_menu: settings did not load: %s" % loaded.error.message)
+		GSLog.warn(CHANNEL, "settings did not load", {"why": loaded.error.message})
 	var themes := _own.config.make_themes()
 	var theme_id := _own.settings.get_string(&"ui_theme", String(themes.default_id()))
 	_screen.kit = GSMenuKit.new(themes.named(StringName(theme_id)))

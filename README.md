@@ -234,6 +234,7 @@ A theme file is a list of palettes; any colour left out comes from `base`:
 ```bash
 godot --headless --path . --import
 godot --headless --path . res://examples/menu_selftest.tscn
+godot --headless --path . res://examples/start_menu_selftest.tscn
 tools/screenshot.sh
 ```
 

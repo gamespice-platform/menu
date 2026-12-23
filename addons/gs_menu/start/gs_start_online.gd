@@ -51,6 +51,7 @@ static func join_target(web: bool, host: String, port: int, server_id: Variant, 
 	var transport := "udp"
 	if web:
 		transport = "wss"
-		if OS.has_feature("web") and str(JavaScriptBridge.eval("location.protocol", true)) == "http:":
+		var location: Variant = GSWeb.get_global("location") if OS.has_feature("web") else null
+		if location != null and str(location.protocol) == "http:":
 			transport = "ws"
 	return {"host": host, "port": port, "transport": transport, "password": password, "server_id": server_id}

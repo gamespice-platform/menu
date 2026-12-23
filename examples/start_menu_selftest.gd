@@ -1,0 +1,87 @@
+extends Node
+## The start menu and the native launcher: every script loads, every page builds and opens at
+## several window sizes, and the menu's requests carry the keys the shells read. No script is named
+## at parse time, so one that does not parse fails a check and the run still ends.
+
+const START := "res://addons/gs_menu/start/"
+const LAUNCH := "res://addons/gs_menu/launch/"
+const SIZES: Array[Vector2i] = [Vector2i(1600, 900), Vector2i(1280, 600), Vector2i(480, 854)]
+const PAGES: PackedStringArray = ["home", "quickplay", "play", "browser", "workshop", "store", "settings", "credits"]
+## Seconds before the run is called stuck.
+const LIMIT := 90.0
+
+var _passed := 0
+var _failed := 0
+
+
+func _ready() -> void:
+	get_tree().create_timer(LIMIT).timeout.connect(func() -> void:
+		print("ERROR: start menu self-test did not finish in %d s" % int(LIMIT))
+		get_tree().quit(1))
+	_run.call_deferred()
+
+
+func _run() -> void:
+	print("gs-menu start menu self-test")
+	var all_loaded := true
+	for dir: String in [START, START + "pages/", LAUNCH]:
+		for file in ResourceLoader.list_directory(dir):
+			if file.ends_with(".gd"):
+				var script := load(dir + file) as GDScript
+				var ok := script != null and script.can_instantiate()
+				all_loaded = all_loaded and ok
+				_check(ok, "%s%s loads" % [dir.trim_prefix("res://addons/gs_menu/"), file])
+	if all_loaded:
+		await _test_menu()
+	print("\n%d passed, %d failed" % [_passed, _failed])
+	get_tree().quit(1 if _failed > 0 or _passed == 0 else 0)
+
+
+func _test_menu() -> void:
+	var holder := Control.new()
+	add_child(holder)
+	var menu: Control = (load(START + "gs_start_menu.gd") as GDScript).new()
+	holder.add_child(menu)
+	menu.call(&"setup", {
+		"game_id": "demo", "game_name": "Demo", "api_base": "http://127.0.0.1:9", "is_web": false,
+		"maps": [{"id": "one", "name": "One"}, {"id": "two", "name": "Two"}],
+		"play_options": [{"key": "bots", "label": "Bots", "type": "int", "default": 3}],
+	})
+	await get_tree().process_frame
+	for extent in SIZES:
+		holder.size = extent
+		menu.size = extent
+		for id in PAGES:
+			menu.call(&"open_page", id)
+			await get_tree().process_frame
+			await get_tree().process_frame
+			_check(str(menu.call(&"current_page")) == id, "%s opens at %dx%d" % [id, extent.x, extent.y])
+			var wide := _widest(menu, float(extent.x))
+			_check(wide == "", "%s fits %d px wide%s" % [id, extent.x, "" if wide == "" else ": " + wide])
+	var joined: Array[Dictionary] = []
+	menu.connect(&"join_requested", func(target: Dictionary) -> void: joined.append(target))
+	menu.call(&"request_join", {"host": "192.0.2.1", "port": 27015, "transport": "udp"})
+	_check(joined.size() == 1 and joined[0].has_all(["host", "port", "transport", "password", "server_id"]), "a join carries every key")
+	var solo: Array[Dictionary] = []
+	menu.connect(&"solo_requested", func(options: Dictionary) -> void: solo.append(options))
+	menu.call(&"request_solo", {"mode": "host", "map": "two"})
+	_check(solo.size() == 1 and solo[0].has_all(["mode", "map", "bind_ip", "port", "web_clients", "web_port", "server_name", "password", "register_tmc", "extra"]), "a start carries every key")
+	holder.queue_free()
+	await get_tree().process_frame
+
+
+## The first visible control that reaches past the right edge outside a sideways scroll, or "".
+func _widest(root: Control, limit: float) -> String:
+	for node in root.find_children("*", "Control", true, false):
+		var control := node as Control
+		if control.is_visible_in_tree() and control.get_global_rect().end.x > limit + 1.0 and control.get_global_rect().size.x > 0.0:
+			return "%s ends at %d" % [root.get_path_to(control), int(control.get_global_rect().end.x)]
+	return ""
+
+
+func _check(ok: bool, what: String) -> void:
+	if ok:
+		_passed += 1
+	else:
+		_failed += 1
+	print("  %s %s" % ["ok  " if ok else "FAIL", what])

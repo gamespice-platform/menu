@@ -10,6 +10,7 @@ signal exit_requested
 signal sign_in_requested
 
 const STYLE := preload("gs_start_style.gd")
+const CHANNEL := "menu.start"
 
 ## Pages registered when their file exists: id, title, order, home subtitle.
 const STOCK_PAGES: Array[Array] = [
@@ -78,7 +79,8 @@ func has_page(id: String) -> bool:
 
 ## The registered pages in order, as {id,title,subtitle}: what the home page lists.
 func page_list() -> Array[Dictionary]:
-	var ids: Array[String] = _pages.keys()
+	var ids: Array[String] = []
+	ids.assign(_pages.keys())
 	ids.sort_custom(func(a: String, b: String) -> bool: return int(_pages[a].order) < int(_pages[b].order))
 	var out: Array[Dictionary] = []
 	for id in ids:
@@ -92,7 +94,7 @@ func open_page(id: String, args: Dictionary = {}) -> void:
 		return
 	var key := "" if id == "home" else id
 	if key != "" and not _pages.has(key):
-		push_warning("gs_start_menu: no page '%s'" % key)
+		GSLog.warn(CHANNEL, "no such start menu page", {"page": key})
 		return
 	if key != _current:
 		if key == "":
@@ -212,7 +214,7 @@ func _register_stock_pages() -> void:
 			continue
 		var script := load(path) as GDScript
 		if script == null or not script.can_instantiate():
-			push_warning("gs_start_menu: %s did not load" % path)
+			GSLog.warn(CHANNEL, "a start menu page did not load", {"path": path})
 			continue
 		var page: Control = script.new()
 		if &"menu" in page:

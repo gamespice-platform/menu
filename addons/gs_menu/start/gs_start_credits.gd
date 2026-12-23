@@ -2,6 +2,8 @@ extends RefCounted
 ## The credits data: what a game ships, merged into one list. Format: docs/start-menu.md.
 ## A credits.json file is {"entries": [{category, name, author, licence, url, note}]}.
 
+const CHANNEL := "menu.start"
+
 const CATEGORIES: PackedStringArray = ["weapons", "avatars", "sounds", "maps", "other"]
 ## Read when the context names no files of its own.
 const DEFAULT_FILES: PackedStringArray = ["res://credits.json", "res://game/credits.json"]
@@ -47,7 +49,7 @@ static func _read(out: Array[Dictionary], seen: Dictionary[String, bool], path: 
 		var res := load(path) as JSON
 		data = res.data if res != null else null
 	if not data is Dictionary:
-		push_warning("gs_start_credits: %s is not a credits file" % path)
+		GSLog.warn(CHANNEL, "not a credits file", {"path": path})
 		return
 	for entry: Variant in (data as Dictionary).get("entries", []):
 		if entry is Dictionary:

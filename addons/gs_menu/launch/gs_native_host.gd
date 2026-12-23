@@ -39,10 +39,11 @@ static func start(settings: Dictionary) -> Dictionary:
 		return {}
 	var sent := settings.duplicate()
 	sent.merge(files)
-	var _stored := file.store_string(JSON.stringify(sent))
-	file.close()
+	# Closed to others while it is still empty.
 	if not OS.has_feature("windows"):
 		var _mode := FileAccess.set_unix_permissions(path, FileAccess.UNIX_READ_OWNER | FileAccess.UNIX_WRITE_OWNER)
+	var _stored := file.store_string(JSON.stringify(sent))
+	file.close()
 	var args := PackedStringArray(["--headless"])
 	# A project run needs its path; an exported executable refuses the flag.
 	if OS.has_feature("editor"):

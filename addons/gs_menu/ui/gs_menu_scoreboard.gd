@@ -96,7 +96,7 @@ var update_in_place: bool = true
 var spectators_title: String = "Spectating"
 
 var snapshot: Dictionary = {}
-var _cursor := preload("gs_menu_scoreboard_cursor.gd").new()
+var _cursor: Node = (load("res://addons/gs_menu/ui/gs_menu_scoreboard_cursor.gd") as GDScript).new() # Never preloaded: its script says why.
 ## What clicking a row does while the board is sticky.
 var players := GSMenuScoreboardPlayers.new(self)
 
@@ -324,7 +324,7 @@ func show_snapshot(snap: Dictionary) -> void:
 
 
 func is_sticky() -> bool:
-	return _cursor.is_pointer_mode()
+	return _cursor.is_in_group(&"gs_pointer_modal")
 
 
 func open() -> void:
@@ -346,7 +346,7 @@ func close() -> void:
 	if not visible:
 		return
 	visible = false
-	if is_sticky(): _cursor.release()
+	if is_sticky(): _cursor.call(&"release")
 	if _feed != null and _feed.has_method(&"want_scoreboard"):
 		var _told: Variant = _feed.call(&"want_scoreboard", false)
 	closed.emit()

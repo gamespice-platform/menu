@@ -3,7 +3,6 @@ extends RefCounted
 ## Static helpers only; preload this file (it has no class_name, it ships in packs).
 
 const KIT := preload("../core/gs_menu_kit.gd")
-const PALETTE := preload("../core/gs_menu_palette.gd")
 const THEMES := preload("../core/gs_menu_themes.gd")
 const SWITCH := preload("../ui/gs_menu_switch.gd")
 
@@ -49,7 +48,7 @@ static func palette() -> GSMenuPalette:
 
 static func kit() -> GSMenuKit:
 	if _kit == null:
-		_kit = KIT.new(PALETTE.from_dictionary(THEMES.STOCK[0]))
+		_kit = KIT.new(THEMES.stock().named(&"console"))
 		_kit.size_title = SIZE_TITLE
 		_kit.size_heading = SIZE_HEADING
 		_kit.size_body = SIZE_BODY

@@ -147,7 +147,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_RESIZED and _built:
+	if what == NOTIFICATION_RESIZED and _margin != null:
 		_fit()
 	elif what == NOTIFICATION_PREDELETE:
 		for id: String in _pages:

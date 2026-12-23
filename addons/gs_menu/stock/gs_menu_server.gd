@@ -1,7 +1,7 @@
 class_name GSMenuServer
 extends RefCounted
 
-## The pause menu's Server page: buttons for the workbench (F9 tuning), the map editor and the web interface. Duck-typed over the nodes GameSpice Game's `GSGameWorkbench` (group `gs_workbench`) and `GSGameMapEditMode` (group `gs_map_edit`) put in the tree, so a game wires nothing; a game without them has no Server page. A tool the player may not use keeps its button, disabled, with the reason under it (never a missing button, which reads as a key that does nothing).
+## The pause menu's Tools page (id `server`): buttons for the workbench (F9 tuning), the map editor and the web interface. Duck-typed over the nodes GameSpice Game's `GSGameWorkbench` (group `gs_workbench`) and `GSGameMapEditMode` (group `gs_map_edit`) put in the tree, so a game wires nothing; a game without them has no Tools page. A tool the player may not use keeps its button, disabled, with the reason under it (never a missing button, which reads as a key that does nothing).
 
 const WORKBENCH_GROUP := &"gs_workbench"
 const MAP_EDIT_GROUP := &"gs_map_edit"
@@ -56,7 +56,7 @@ static func offers(menu: Node, id: String) -> bool:
 static func page(menu: GSMenu) -> GSMenuPage:
 	# The map editor closes the pause menu through this group when its key opens it over the menu.
 	menu.add_to_group(&"gs_menu")
-	var p := GSMenuPage.make(&"server", "Server", "The tuning window, the map editor and the web interface. A tool you may not use is greyed out with the reason.")
+	var p := GSMenuPage.make(&"server", "Tools", "The tuning window, the map editor and the web interface. A tool you may not use is greyed out with the reason.")
 	p.visible_if = func() -> bool: return _first(menu, WORKBENCH_GROUP) != null or _first(menu, MAP_EDIT_GROUP) != null
 	var sec := p.section("Tools")
 	var wb_row := GSMenuRow.button("Workbench", "Every setting of this game as a window.", "Open", func() -> void:

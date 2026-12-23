@@ -53,21 +53,34 @@ func _test_menu() -> void:
 		menu.size = extent
 		for id in PAGES:
 			menu.call(&"open_page", id)
-			await get_tree().process_frame
-			await get_tree().process_frame
-			_check(str(menu.call(&"current_page")) == id, "%s opens at %dx%d" % [id, extent.x, extent.y])
+			var view: Control = menu.call(&"_view", "" if id == "home" else id)
+			var settled := await _settled(view)
+			_check(settled and str(menu.call(&"current_page")) == ("" if id == "home" else id), "%s opens at %dx%d" % [id, extent.x, extent.y])
 			var wide := _widest(menu, float(extent.x))
 			_check(wide == "", "%s fits %d px wide%s" % [id, extent.x, "" if wide == "" else ": " + wide])
 	var joined: Array[Dictionary] = []
 	menu.connect(&"join_requested", func(target: Dictionary) -> void: joined.append(target))
-	menu.call(&"request_join", {"host": "192.0.2.1", "port": 27015, "transport": "udp"})
+	var online := load(START + "gs_start_online.gd") as GDScript
+	menu.call(&"request_join", online.call(&"join_target", false, "192.0.2.1", 27015, 7, "secret"))
 	_check(joined.size() == 1 and joined[0].has_all(["host", "port", "transport", "password", "server_id"]), "a join carries every key")
-	var solo: Array[Dictionary] = []
-	menu.connect(&"solo_requested", func(options: Dictionary) -> void: solo.append(options))
-	menu.call(&"request_solo", {"mode": "host", "map": "two"})
-	_check(solo.size() == 1 and solo[0].has_all(["mode", "map", "bind_ip", "port", "web_clients", "web_port", "server_name", "password", "register_tmc", "extra"]), "a start carries every key")
+	var play: Control = menu.call(&"_view", "play")
+	for mode: String in ["solo", "host"]:
+		play.set(&"_mode", mode)
+		var asked: Dictionary = play.call(&"options")
+		_check(asked["mode"] == mode and asked.has_all(["map", "bind_ip", "port", "web_clients", "web_port", "server_name", "password", "register_tmc", "extra"]), "%s carries every key" % mode)
 	holder.queue_free()
 	await get_tree().process_frame
+
+
+## Waits for the page's slide to end; false when it has not after 3 s.
+func _settled(view: Control) -> bool:
+	var deadline := Time.get_ticks_msec() + 3000
+	while Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+		if view.visible and is_zero_approx(view.position.x) and view.modulate.a > 0.99:
+			await get_tree().process_frame
+			return true
+	return false
 
 
 ## The first visible control that reaches past the right edge outside a sideways scroll, or "".

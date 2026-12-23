@@ -65,8 +65,13 @@ func on_shown(_args: Dictionary) -> void:
 		tween.tween_interval(delay)
 		tween.tween_property(c, ^"modulate:a", 1.0, 0.18)
 		delay += 0.035
-	if _list.get_child_count() > 0:
-		(_list.get_child(0) as Control).grab_focus.call_deferred()
+	_focus_first.call_deferred()
+
+
+## Deferred, and looked up only then: a refresh in the same frame replaces the entries.
+func _focus_first() -> void:
+	if is_visible_in_tree() and _list.get_child_count() > 0:
+		(_list.get_child(0) as Control).grab_focus()
 
 
 func _fit() -> void:

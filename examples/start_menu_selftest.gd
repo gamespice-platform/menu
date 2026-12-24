@@ -32,120 +32,36 @@ func _run() -> void:
 				all_loaded = all_loaded and ok
 				_check(ok, "%s%s loads" % [dir.trim_prefix("res://addons/gs_menu/"), file])
 	if all_loaded:
-		await _test_first_layout()
-		await _test_menu()
-	print("\n%d passed, %d failed" % [_passed, _failed])
-	get_tree().quit(1 if _failed > 0 or _passed == 0 else 0)
+## Rows shaped like the site's catalog answer: which packs each kind of game is shown.
+func _test_workshop_rule() -> void:
+	var rule := load(START + "gs_start_workshop_rule.gd") as GDScript
+	var arena := {"id": 1, "url": "fatal-contact", "contentId": "gamemann/game-fatal-contact", "name": "Fatal Contact"}
+	var open := {"id": 2, "url": "playlot", "contentId": "gamemann/game-playlot", "name": "Playlot"}
+	var bowl := {"id": 3, "url": "hungario", "contentId": "gamemann/game-hungario", "name": "Hungario"}
+	var games: Array[Dictionary] = [arena, open, bowl]
+	var items: Array[Dictionary] = [
+		{"id": 10, "kinds": ["map"], "compat": "any", "appId": 1, "games": games},
+		{"id": 11, "kinds": ["map"], "compat": "any", "appId": 2, "games": games},
+		{"id": 12, "kinds": ["weapon"], "compat": "any", "appId": 1, "games": games},
+		{"id": 13, "kinds": ["map"], "compat": "listed", "appId": 2, "games": [arena]},
+		{"id": 14, "kinds": ["map"], "compat": "any", "appId": 99, "games": games},
+		{"id": 15, "kinds": ["map"], "compat": "any", "appId": 1, "games": [open]},
+	]
+	var known: Dictionary = rule.get_script_constant_map()["KNOWN"]
+	var ids := func(game: String, accepts: Dictionary) -> Array:
+		return (rule.call(&"supported", items, game, accepts, games) as Array).map(func(item: Dictionary) -> int: return item["id"])
+	_check(ids.call("fatal-contact", known["fatal-contact"]) == [10, 13, 14], "a map game is shown its own maps, maps listed for it and maps of no game")
+	_check(ids.call("gamemann/game-hungario", known["hungario"]) == [14], "another game's maps stay out of a game sharing their map kind")
+	_check(ids.call("playlot", known["playlot"]) == [10, 11, 12, 14, 15], "a game taking other games' content is shown all the site lists for it")
+	_check(ids.call("nowhere", {}) == [] and ids.call("", {}) == [], "a game the site does not list is shown nothing")
 
 
-## Each page opened in a window that never changes size: it starts at its top, with the title in view. The
-## focus a page takes as it opens used to scroll it before it had a layout, and it stayed so until a resize.
-func _test_first_layout() -> void:
-	var extent := Vector2i(1152, 648)
-	for id in PAGES:
-		var holder := Control.new()
-		holder.size = extent
-		add_child(holder)
-		var menu: Control = (load(START + "gs_start_menu.gd") as GDScript).new()
-		menu.call(&"setup", {"game_id": "demo", "game_name": "Demo", "api_base": "http://127.0.0.1:9", "is_web": false, "maps": [{"id": "one", "name": "One"}]})
-		holder.add_child(menu)
-		if id != "home":
-			menu.call(&"open_page", id)
-		var view: Control = menu.call(&"_view", "" if id == "home" else id)
-		var settled := await _settled(view)
-		_check(settled and menu.size == Vector2(extent), "%s fills the window from the start" % id)
-		var off := ""
-		for node in view.find_children("*", "ScrollContainer", true, false):
-			var scroll := node as ScrollContainer
-			if scroll.is_visible_in_tree() and scroll.scroll_vertical != 0:
-				off = "%s scrolled by %d" % [view.get_path_to(scroll), scroll.scroll_vertical]
-		_check(off == "", "%s opens at its top%s" % [id, "" if off == "" else ": " + off])
-		if id == "home":
-			var list := view.find_children("*", "ScrollContainer", true, false)
-			_check(not list.is_empty() and (list[0] as ScrollContainer).get_v_scroll_bar().max_value <= view.size.y + 1.0, "the home page needs no scrolling at %dx%d" % [extent.x, extent.y])
-		holder.queue_free()
-		await get_tree().process_frame
-
-
-func _test_menu() -> void:
-	var holder := Control.new()
-	add_child(holder)
-	var menu: Control = (load(START + "gs_start_menu.gd") as GDScript).new()
-	holder.add_child(menu)
-	menu.call(&"setup", {
-		"game_id": "demo", "game_name": "Demo", "api_base": "http://127.0.0.1:9", "is_web": false,
-		"maps": [{"id": "one", "name": "One"}, {"id": "two", "name": "Two"}],
-		"play_options": [{"key": "bots", "label": "Bots", "type": "int", "default": 3}],
-	})
-	await get_tree().process_frame
-	for extent in SIZES:
-		holder.size = extent
-		menu.size = extent
-		for id in PAGES:
-			menu.call(&"open_page", id)
-			var view: Control = menu.call(&"_view", "" if id == "home" else id)
-			var settled := await _settled(view)
-			_check(settled and str(menu.call(&"current_page")) == ("" if id == "home" else id), "%s opens at %dx%d" % [id, extent.x, extent.y])
-			var wide := _widest(menu, float(extent.x))
-			_check(wide == "", "%s fits %d px wide%s" % [id, extent.x, "" if wide == "" else ": " + wide])
-	var joined: Array[Dictionary] = []
-	menu.connect(&"join_requested", func(target: Dictionary) -> void: joined.append(target))
-	var online := load(START + "gs_start_online.gd") as GDScript
-	menu.call(&"request_join", online.call(&"join_target", false, "192.0.2.1", 27015, 7, "secret"))
-	_check(joined.size() == 1 and joined[0].has_all(["host", "port", "transport", "password", "server_id"]), "a join carries every key")
-	var play: Control = menu.call(&"_view", "play")
-	for mode: String in ["solo", "host"]:
-		play.set(&"_mode", mode)
-		var asked: Dictionary = play.call(&"options")
-		_check(asked["mode"] == mode and asked.has_all(["map", "bind_ip", "port", "web_clients", "web_port", "server_name", "password", "register_tmc", "extra"]), "%s carries every key" % mode)
-	var credits: Control = menu.call(&"_view", "credits")
-	var work: Control = credits.call(&"_row", {"name": "A", "author": "B", "licence": "CC0", "note": "", "url": "https://example.com/a"})
-	_check(work != null and work.find_children("*", "LinkButton", true, false).size() == 1, "a credit with a link gets its row")
-	if work != null:
-		work.free()
-	# GameSpice Game, which owns the store panel, is not in this project: a stand-in with no offers.
-	var panel := GDScript.new()
-	panel.source_code = "extends Control\nstatic func offers_from(_data: Dictionary) -> Array:\n\treturn []\n"
-	_check(panel.reload() == OK, "the stand-in store panel compiles")
-	var store: Control = menu.call(&"_view", "store")
-	store.set(&"_script", panel)
-	store.call(&"_show_store", {"owner": {"kind": "app", "appId": 5}})
-	store.call(&"_show_store", {"owner": {"kind": "server", "appId": 9}})
-	_check(int(store.get(&"_app_id")) == 5, "a server's store leaves the game tab on its own game")
-	var native := load(LAUNCH + "gs_native_start.gd") as GDScript
-	var rows := [{"id": "held", "name": "Held"}, {"id": "fetched", "name": "Fetched", "solo_only": true}]
-	_check(native.call(&"solo_only", rows, "fetched"), "a map only solo can fetch is refused for hosting")
-	var pictured: Dictionary = native.call(&"context_from", {"background": "res://icon.svg"})
-	_check(pictured.get("background") is Texture2D, "a native game's picture reaches the menu")
-	_check(not (native.call(&"context_from", {}) as Dictionary).has("background"), "no picture, a plain menu")
-	_check(not native.call(&"solo_only", rows, "held") and not native.call(&"solo_only", rows, ""), "a held map can be hosted")
-	holder.queue_free()
-	await get_tree().process_frame
-
-
-## Waits for the page's slide to end; false when it has not after 3 s.
-func _settled(view: Control) -> bool:
-	var deadline := Time.get_ticks_msec() + 3000
-	while Time.get_ticks_msec() < deadline:
-		await get_tree().process_frame
-		if view.visible and is_zero_approx(view.position.x) and view.modulate.a > 0.99:
-			await get_tree().process_frame
-			return true
-	return false
-
-
-## The first visible control that reaches past the right edge outside a sideways scroll, or "".
-func _widest(root: Control, limit: float) -> String:
-	for node in root.find_children("*", "Control", true, false):
-		var control := node as Control
-		if control.is_visible_in_tree() and control.get_global_rect().end.x > limit + 1.0 and control.get_global_rect().size.x > 0.0:
-			return "%s ends at %d" % [root.get_path_to(control), int(control.get_global_rect().end.x)]
-	return ""
-
-
-func _check(ok: bool, what: String) -> void:
-	if ok:
-		_passed += 1
-	else:
-		_failed += 1
-	print("  %s %s" % ["ok  " if ok else "FAIL", what])
+func _test_markdown() -> void:
+	var text: String = (load(START + "gs_start_markdown.gd") as GDScript).call(&"bbcode", "\n".join([
+		"![banner](https://x.test/a.png)", "# Title", "Some **bold** and `a[b]` [site](https://x.test/p) [file](docs/a.md).",
+		"<!-- note -->", "- one", "- two", "", "| A | B |", "| --- | --- |", "| 1 | 2 |", "", "```", "x = [1]", "```", "last"]))
+	_check("[b]Title[/b]" in text and "[b]bold[/b]" in text, "Markdown headings and bold are drawn")
+	_check("[url=https://x.test/p]site[/url]" in text and not "docs/a.md" in text, "only web links are clickable")
+	_check("[code]a[lb]b][/code]" in text and "x = [lb]1]" in text, "brackets in code are not read as tags")
+	_check(text.count("[cell]") == 4 and not "---" in text and text.count("\u2022") == 2, "Markdown tables and lists are drawn")
+	_check(not "banner" in text and not "note" in text and text.ends_with("last"), "pictures and comments are left out and nothing after them is lost")

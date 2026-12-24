@@ -1,14 +1,23 @@
 extends Control
-## The in-game Workshop: browse, search and filter community packs, subscribe to them, and read
-## one item's page with its credits. Signed out it browses; subscribing asks the menu to sign in.
-## on_shown args: item (a pack id to open).
+## The in-game Workshop: the community packs this game can load, and nothing else. Search, sort,
+## subscribe, and read one pack's page with its credits. Signed out it browses; subscribing asks the
+## menu to sign in. on_shown args: item (a pack id to open).
+##
+## The game's whole list is read once and narrowed here, so the rule in gs_start_workshop_rule.gd
+## and the counts always agree, and a search answers at once.
 
 const STYLE := preload("../gs_start_style.gd")
 const API := preload("../gs_start_api.gd")
+const RULE := preload("../gs_start_workshop_rule.gd")
 const DETAIL := preload("../gs_start_workshop_item.gd")
+const ART := preload("../gs_start_pack_art.gd")
+## The most the site sends in one answer.
+const FETCH := 100
 const PER_PAGE := 24
 const CARD_WIDTH := 320.0
-const SEARCH_DELAY := 0.35
+const CARD_ART := 132.0
+## A press that moves further than this is a drag of the list, not a click on a card.
+const CLICK_SLOP := 8.0
 const SORTS: Array = [
 	{"value": "popular", "label": "Most subscribed"},
 	{"value": "new", "label": "Newest"},
@@ -20,18 +29,24 @@ var menu: Control = null
 
 var _browse: VBoxContainer = null
 var _detail: VBoxContainer = null
+var _summary: Label = null
 var _sign_in: Control = null
+var _filters: Control = null
 var _search: LineEdit = null
-var _game: OptionButton = null
-var _kind: OptionButton = null
+var _show: OptionButton = null
 var _sort: OptionButton = null
 var _status: Label = null
+var _retry: Button = null
+var _empty: Control = null
 var _grid: HFlowContainer = null
+var _pager: Control = null
 var _previous: Button = null
 var _next: Button = null
 var _page_label: Label = null
-var _timer: Timer = null
 
+var _items: Array[Dictionary] = []
+## The site's whole game list: the rule needs it to know which packs belong to another game.
+var _games: Array[Dictionary] = []
 var _page: int = 1
 var _serial: int = 0
 var _item_serial: int = 0
@@ -57,7 +72,7 @@ func on_shown(args: Dictionary) -> void:
 	if _grid == null:
 		return
 	_follow(API.auth_of(menu))
-	_sign_in.visible = not API.signed_in(menu)
+	_offer_sign_in()
 	var item := API.number_of(args, "item")
 	if item > 0:
 		_open_item(item)
@@ -72,36 +87,53 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 
 func _build_browse() -> void:
-	var banner := HFlowContainer.new()
-	banner.add_theme_constant_override(&"h_separation", 14)
-	banner.add_child(STYLE.kit().label("Sign in to subscribe to packs.", STYLE.SIZE_BODY, STYLE.palette().muted))
+	_summary = STYLE.text("Packs made by the community for %s." % _game_name(), true)
+	_summary.add_theme_font_size_override(&"font_size", STYLE.SIZE_BODY)
+	_browse.add_child(_summary)
+
+	var banner := STYLE.card()
+	banner.add_theme_stylebox_override(&"panel", STYLE.kit().box(
+		Color(STYLE.palette().accent, 0.08), 12, Color(STYLE.palette().accent, 0.28), 1, Vector4(20, 10, 12, 10)))
+	var line := HBoxContainer.new()
+	line.add_theme_constant_override(&"separation", 14)
+	STYLE.card_body(banner).add_child(line)
+	var words := STYLE.text("Sign in to subscribe. Subscribed packs load the next time you play.")
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	line.add_child(words)
 	var sign_in := STYLE.button("Sign in", true)
+	sign_in.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	sign_in.pressed.connect(_ask_sign_in)
-	banner.add_child(sign_in)
+	line.add_child(sign_in)
+	banner.visible = false
 	_sign_in = banner
 	_browse.add_child(banner)
 
 	var filters := HFlowContainer.new()
 	filters.add_theme_constant_override(&"h_separation", 10)
 	filters.add_theme_constant_override(&"v_separation", 8)
+	_filters = filters
 	_browse.add_child(filters)
-	_search = STYLE.line_edit("Search the Workshop")
+	_search = STYLE.line_edit("Search packs")
 	_search.custom_minimum_size.x = 260.0
 	_search.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_search.clear_button_enabled = true
-	_search.text_changed.connect(func(_text: String) -> void: _timer.start())
-	_search.text_submitted.connect(func(_text: String) -> void: _refilter())
+	_search.text_changed.connect(func(_text: String) -> void: _refilter())
 	filters.add_child(_search)
-	var games: Array = [{"value": "", "label": "All games"}]
-	var here := API.context_string(menu, "game_id")
-	if here != "":
-		games.push_front({"value": here, "label": "This game"})
-	_game = _filter(filters, games, 190.0)
-	_kind = _filter(filters, [{"value": "", "label": "All kinds"}], 170.0)
+	_show = _filter(filters, [{"value": "", "label": "All kinds"}], 170.0)
 	_sort = _filter(filters, SORTS, 190.0)
+	filters.visible = false
 
 	_status = STYLE.status_line()
+	_status.add_theme_font_size_override(&"font_size", STYLE.SIZE_BODY)
 	_browse.add_child(_status)
+	_retry = STYLE.button("Try again")
+	_retry.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_retry.visible = false
+	_retry.pressed.connect(_load)
+	_browse.add_child(_retry)
+	_empty = _empty_card()
+	_browse.add_child(_empty)
 	_grid = HFlowContainer.new()
 	_grid.add_theme_constant_override(&"h_separation", 14)
 	_grid.add_theme_constant_override(&"v_separation", 14)
@@ -109,6 +141,9 @@ func _build_browse() -> void:
 
 	var pager := HFlowContainer.new()
 	pager.add_theme_constant_override(&"h_separation", 14)
+	pager.alignment = FlowContainer.ALIGNMENT_CENTER
+	pager.visible = false
+	_pager = pager
 	_browse.add_child(pager)
 	_previous = STYLE.button("Previous")
 	_previous.pressed.connect(_turn.bind(-1))
@@ -121,11 +156,30 @@ func _build_browse() -> void:
 	_next.pressed.connect(_turn.bind(1))
 	pager.add_child(_next)
 
-	_timer = Timer.new()
-	_timer.one_shot = true
-	_timer.wait_time = SEARCH_DELAY
-	_timer.timeout.connect(_refilter)
-	add_child(_timer)
+
+## What a game with no packs shows. Most games start out here.
+func _empty_card() -> Control:
+	var card := STYLE.card()
+	card.visible = false
+	var row := HFlowContainer.new()
+	row.add_theme_constant_override(&"h_separation", 24)
+	row.add_theme_constant_override(&"v_separation", 16)
+	STYLE.card_body(card).add_child(row)
+	row.add_child(ART.plate(Vector2(260, CARD_ART), "map", 0))
+	var words := VBoxContainer.new()
+	words.custom_minimum_size.x = 300.0
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.alignment = BoxContainer.ALIGNMENT_CENTER
+	words.add_theme_constant_override(&"separation", 8)
+	row.add_child(words)
+	words.add_child(STYLE.heading("No packs for %s yet" % _game_name(), 2))
+	words.add_child(STYLE.text("Packs that work in %s are listed here as soon as somebody publishes one." % _game_name()))
+	return card
+
+
+## Signing in is only worth asking for when there is a pack to subscribe to.
+func _offer_sign_in() -> void:
+	_sign_in.visible = not _items.is_empty() and not API.signed_in(menu)
 
 
 func _filter(row: Control, choices: Array, width: float) -> OptionButton:
@@ -134,6 +188,11 @@ func _filter(row: Control, choices: Array, width: float) -> OptionButton:
 	option.item_selected.connect(func(_index: int) -> void: _refilter())
 	row.add_child(option)
 	return option
+
+
+func _game_name() -> String:
+	var named := API.context_string(menu, "game_name")
+	return named if named != "" else "this game"
 
 
 func _follow(auth: Object) -> void:
@@ -151,7 +210,7 @@ func _follow(auth: Object) -> void:
 
 func _session_changed() -> void:
 	_subscribed.clear()
-	_sign_in.visible = not API.signed_in(menu)
+	_offer_sign_in()
 	_close_item()
 	_load()
 
@@ -162,62 +221,57 @@ func _ask_sign_in() -> void:
 
 
 func _refilter() -> void:
-	_timer.stop()
 	_page = 1
-	_load()
+	_draw_grid()
 
 
 func _turn(step: int) -> void:
 	_page = maxi(_page + step, 1)
-	_load()
+	_draw_grid()
 
 
-func _query() -> Dictionary:
-	var query := {"page": _page, "per": PER_PAGE, "sort": str(STYLE.option_value(_sort, "popular"))}
-	var words := _search.text.strip_edges()
-	if words != "":
-		query["q"] = words
-	for row: Array in [["game", _game], ["kind", _kind]]:
-		var option: OptionButton = row[1]
-		var value := str(STYLE.option_value(option, ""))
-		if value != "":
-			query[row[0]] = value
-	return query
-
-
+## Reads every pack the site lists for this game, then keeps what the game can load.
 func _load() -> void:
 	_serial += 1
 	var serial := _serial
 	_loaded = true
+	_retry.visible = false
+	_empty.visible = false
+	var game := API.context_string(menu, "game_id")
+	if game == "":
+		_items.clear()
+		_draw_grid()
+		STYLE.set_status(_status, "Open the Workshop from a game to see the packs made for it.")
+		return
 	STYLE.set_status(_status, "Loading the Workshop...", "busy")
-	var res: Dictionary = await API.fetch(self, menu, "workshop/catalog", _query())
-	if serial != _serial:
-		return
-	for c in _grid.get_children():
-		_grid.remove_child(c)
-		c.queue_free()
-	if not res["ok"]:
-		_loaded = false
-		STYLE.set_status(_status, str(res["message"]), "error")
-		_previous.visible = false
-		_next.visible = false
-		_page_label.text = ""
-		return
-	var data: Dictionary = res["data"]
-	_read_subscribed(data)
-	_read_facets(data)
-	var items := API.rows_of(data, "items")
-	STYLE.set_status(_status, "No packs match. Try another search, or All games." if items.is_empty() else "")
-	for item in items:
-		_grid.add_child(_card(item))
-	var total := API.number_of(data, "total", items.size())
-	var per := maxi(API.number_of(data, "per", PER_PAGE), 1)
-	var pages := maxi(ceili(float(total) / float(per)), 1)
-	_previous.visible = pages > 1
-	_next.visible = pages > 1
-	_previous.disabled = _page <= 1
-	_next.disabled = _page >= pages
-	_page_label.text = "%d packs, page %d of %d" % [total, _page, pages] if total > 0 else ""
+	var found: Array[Dictionary] = []
+	var games: Array[Dictionary] = []
+	var page := 1
+	while true:
+		var res: Dictionary = await API.fetch(self, menu, "workshop/catalog", {"game": game, "page": page, "per": FETCH, "sort": "popular"})
+		if serial != _serial:
+			return
+		if not res["ok"]:
+			_loaded = false
+			_items.clear()
+			_draw_grid()
+			STYLE.set_status(_status, str(res["message"]), "error")
+			_retry.visible = true
+			return
+		var data: Dictionary = res["data"]
+		var rows := API.rows_of(data, "items")
+		_read_subscribed(data)
+		games = _games_of(data)
+		found.append_array(rows)
+		if rows.is_empty() or found.size() >= API.number_of(data, "total", found.size()):
+			break
+		page += 1
+	_games = games
+	_items = RULE.supported(found, game, RULE.accepts_of(menu), games)
+	STYLE.set_status(_status, "")
+	_fill_kinds()
+	_draw_grid()
+	_empty.visible = _items.is_empty()
 
 
 func _read_subscribed(data: Dictionary) -> void:
@@ -227,34 +281,102 @@ func _read_subscribed(data: Dictionary) -> void:
 			_subscribed[int(id)] = true
 
 
-## The game and kind lists come from the whole catalog, so picking one never empties the others.
-func _read_facets(data: Dictionary) -> void:
+static func _games_of(data: Dictionary) -> Array[Dictionary]:
 	var facets: Variant = data.get("facets")
-	if not facets is Dictionary:
-		return
-	var here := API.context_string(menu, "game_id").to_lower()
-	var games: Array = []
-	for game in API.rows_of(facets, "games"):
-		var url := API.string_of(game, "url")
-		if here == "" or url.to_lower() != here:
-			games.append({"value": str(API.number_of(game, "id")), "label": API.string_of(game, "name")})
-	_add_choices(_game, games)
-	var kinds: Array = []
-	var named: Variant = (facets as Dictionary).get("kinds")
-	if named is Array:
-		for kind: Variant in named:
-			kinds.append({"value": str(kind), "label": str(kind).capitalize()})
-	_add_choices(_kind, kinds)
+	return API.rows_of(facets, "games") if facets is Dictionary else ([] as Array[Dictionary])
 
 
-func _add_choices(option: OptionButton, choices: Array) -> void:
-	var have: Dictionary[String, bool] = {}
-	for i in option.item_count:
-		have[str(option.get_item_metadata(i))] = true
+## Only kinds this game has packs of, and the player's own packs once signed in.
+func _fill_kinds() -> void:
+	var was := str(STYLE.option_value(_show, ""))
+	var kinds: Array[String] = []
+	for item in _items:
+		for kind in RULE.kinds_of(item):
+			if not kind in kinds:
+				kinds.append(kind)
+	kinds.sort()
+	var choices: Array = [{"value": "", "label": "All packs"}]
+	if API.signed_in(menu):
+		choices.append({"value": "*mine", "label": "Subscribed"})
+	if kinds.size() > 1:
+		for kind in kinds:
+			choices.append({"value": kind, "label": DETAIL.kind_name(kind)})
+	_show.clear()
 	for choice: Dictionary in choices:
-		if not have.has(str(choice["value"])):
-			option.add_item(str(choice["label"]))
-			option.set_item_metadata(option.item_count - 1, choice["value"])
+		_show.add_item(str(choice["label"]))
+		_show.set_item_metadata(_show.item_count - 1, choice["value"])
+		if str(choice["value"]) == was:
+			_show.select(_show.item_count - 1)
+	_show.visible = choices.size() > 1
+
+
+func _shown() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var pick := str(STYLE.option_value(_show, ""))
+	var words := _search.text.to_lower().split(" ", false)
+	for item in _items:
+		if pick == "*mine" and not _subscribed.has(API.number_of(item, "id")):
+			continue
+		if pick != "" and pick != "*mine" and not pick in RULE.kinds_of(item):
+			continue
+		var text := " ".join([API.string_of(item, "name"), API.string_of(item, "summary"), DETAIL.owner_name(item), " ".join(RULE.kinds_of(item))]).to_lower()
+		var all := true
+		for word in words:
+			all = all and word in text
+		if all:
+			out.append(item)
+	match str(STYLE.option_value(_sort, "popular")):
+		"name":
+			out.sort_custom(_by_name)
+		"new":
+			out.sort_custom(_newest.bind("createdAt"))
+		"updated":
+			out.sort_custom(_newest.bind("updatedAt"))
+		_:
+			out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+				var gap := API.number_of(a, "subscribers") - API.number_of(b, "subscribers")
+				return gap > 0 if gap != 0 else _by_name(a, b))
+	return out
+
+
+static func _by_name(a: Dictionary, b: Dictionary) -> bool:
+	return API.string_of(a, "name").naturalnocasecmp_to(API.string_of(b, "name")) < 0
+
+
+## The site's dates are ISO text, which sorts as it reads.
+static func _newest(a: Dictionary, b: Dictionary, key: String) -> bool:
+	return API.string_of(a, key) > API.string_of(b, key)
+
+
+func _draw_grid() -> void:
+	for c in _grid.get_children():
+		_grid.remove_child(c)
+		c.queue_free()
+	var items := _shown()
+	var pages := maxi(ceili(float(items.size()) / PER_PAGE), 1)
+	_page = clampi(_page, 1, pages)
+	for item in items.slice((_page - 1) * PER_PAGE, _page * PER_PAGE):
+		_grid.add_child(_card(item))
+	if not items.is_empty():
+		# Two empty cards keep a short last row at the width of the rows above it.
+		for i in 2:
+			var filler := Control.new()
+			filler.custom_minimum_size.x = CARD_WIDTH
+			filler.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			filler.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			_grid.add_child(filler)
+	_offer_sign_in()
+	_filters.visible = not _items.is_empty()
+	_pager.visible = pages > 1
+	_previous.disabled = _page <= 1
+	_next.disabled = _page >= pages
+	_page_label.text = "Page %d of %d" % [_page, pages]
+	if _items.is_empty():
+		_summary.text = "Packs made by the community for %s." % _game_name()
+		STYLE.set_status(_status, "")
+	else:
+		_summary.text = "%d %s made by the community for %s." % [_items.size(), "pack" if _items.size() == 1 else "packs", _game_name()]
+		STYLE.set_status(_status, "Nothing here matches. Clear the search or pick All packs." if items.is_empty() else "")
 
 
 func _card(item: Dictionary) -> Control:
@@ -262,35 +384,73 @@ func _card(item: Dictionary) -> Control:
 	var card := STYLE.card()
 	card.custom_minimum_size.x = CARD_WIDTH
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var plain := STYLE.kit().box(Color(STYLE.palette().surface, 0.82), 12, STYLE.palette().line, 1, Vector4(12, 12, 12, 12))
+	var lit := STYLE.kit().box(Color(STYLE.palette().surface, 0.95), 12, Color(STYLE.palette().accent, 0.55), 1, Vector4(12, 12, 12, 12))
+	card.add_theme_stylebox_override(&"panel", plain)
+	card.mouse_filter = Control.MOUSE_FILTER_PASS
+	card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	card.mouse_entered.connect(func() -> void: card.add_theme_stylebox_override(&"panel", lit))
+	card.mouse_exited.connect(func() -> void: card.add_theme_stylebox_override(&"panel", plain))
+	card.gui_input.connect(_card_input.bind(id, card))
 	var box := STYLE.card_body(card)
-	var art := API.frame(Vector2(0, 150))
+
+	var kinds := RULE.kinds_of(item)
+	var art := ART.plate(Vector2(0, CARD_ART), kinds[0] if not kinds.is_empty() else "", id)
 	box.add_child(art)
-	API.picture(self, menu, API.string_of(item, "image"), art, _pictures)
+	var badge := DETAIL.badge(DETAIL.kind_name(kinds[0]) if not kinds.is_empty() else "Pack")
+	badge.position = Vector2(8, 8)
+	art.add_child(badge)
+	API.picture(self, menu, API.string_of(item, "image"), art.get(&"picture"), _pictures)
+
+	var text := MarginContainer.new()
+	for side: StringName in [&"margin_left", &"margin_right"]:
+		text.add_theme_constant_override(side, 6)
+	text.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(text)
+	var lines := VBoxContainer.new()
+	lines.add_theme_constant_override(&"separation", 6)
+	lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	text.add_child(lines)
 	var title := STYLE.heading(API.string_of(item, "name"), 2)
 	title.autowrap_mode = TextServer.AUTOWRAP_OFF
 	title.clip_text = true
 	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	box.add_child(title)
-	var summary := STYLE.text(API.string_of(item, "summary"), true)
+	lines.add_child(title)
+	lines.add_child(STYLE.text(DETAIL.byline(item), true))
+	var about := API.string_of(item, "summary")
+	var summary := STYLE.text(about if about != "" else "No description yet.")
 	summary.max_lines_visible = 2
-	summary.custom_minimum_size = Vector2(1, 38)
+	summary.custom_minimum_size = Vector2(1, 44)
 	summary.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	box.add_child(summary)
-	var owner_row: Variant = item.get("owner")
-	var owner_name := API.string_of(owner_row, "name") if owner_row is Dictionary else ""
-	var facts := PackedStringArray()
-	if owner_name != "":
-		facts.append("by " + owner_name)
-	facts.append("%d subscribers" % API.number_of(item, "subscribers"))
-	box.add_child(STYLE.text("  |  ".join(facts), true))
-	var actions := HFlowContainer.new()
-	actions.add_theme_constant_override(&"h_separation", 10)
+	summary.add_theme_color_override(&"font_color", STYLE.palette().muted if about == "" else STYLE.palette().text.lerp(STYLE.palette().muted, 0.4))
+	lines.add_child(summary)
+
+	var actions := HBoxContainer.new()
+	actions.add_theme_constant_override(&"separation", 10)
 	box.add_child(actions)
 	var details := STYLE.button("Details")
 	details.pressed.connect(_open_item.bind(id))
-	actions.add_child(details)
-	actions.add_child(_subscribe_button(id))
+	var subscribe := _subscribe_button(id)
+	for button: Button in [details, subscribe]:
+		button.custom_minimum_size.x = 0.0
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		actions.add_child(button)
 	return card
+
+
+## A click anywhere on a card opens it; dragging the list by a card does not.
+func _card_input(event: InputEvent, id: int, card: Control) -> void:
+	var click := event as InputEventMouseButton
+	if click == null or click.button_index != MOUSE_BUTTON_LEFT:
+		return
+	if click.pressed:
+		card.set_meta(&"pressed_at", click.global_position)
+	elif card.has_meta(&"pressed_at"):
+		var from: Vector2 = card.get_meta(&"pressed_at")
+		card.remove_meta(&"pressed_at")
+		if from.distance_to(click.global_position) <= CLICK_SLOP:
+			_open_item(id)
 
 
 func _subscribe_button(id: int) -> Button:
@@ -308,23 +468,27 @@ func _toggle(id: int, button: Button) -> void:
 	button.disabled = true
 	var res: Dictionary = await API.post(menu, "workshop/subscriptions", {"kind": "asset", "itemId": id, "subscribed": on})
 	if not res["ok"]:
-		STYLE.set_status(_status, str(res["message"]), "error")
 		if is_instance_valid(button):
 			button.disabled = false
 			button.text = "Try again"
 			button.tooltip_text = str(res["message"])
+		STYLE.set_status(_status, str(res["message"]), "error")
 		return
 	if on:
 		_subscribed[id] = true
 	else:
 		_subscribed.erase(id)
-	# The same pack can be on screen twice (its card and its own page).
-	if _detail.visible:
-		_loaded = false
-	if is_instance_valid(button):
-		button.disabled = false
-		button.text = "Unsubscribe" if on else "Subscribe"
-		button.tooltip_text = ""
+	if is_instance_valid(button) and not button.is_queued_for_deletion():
+		# Swapped for a new one: the primary look belongs to Subscribe alone.
+		var fresh := _subscribe_button(id)
+		fresh.custom_minimum_size = button.custom_minimum_size
+		fresh.size_flags_horizontal = button.size_flags_horizontal
+		var focused := button.has_focus()
+		button.add_sibling(fresh)
+		button.queue_free()
+		button.visible = false
+		if focused:
+			fresh.grab_focus()
 
 
 func _open_item(id: int) -> void:
@@ -333,10 +497,12 @@ func _open_item(id: int) -> void:
 	_clear_detail()
 	_browse.visible = false
 	_detail.visible = true
+	_to_top()
 	var back := STYLE.button("All packs")
 	back.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	back.pressed.connect(_close_item)
 	_detail.add_child(back)
+	back.grab_focus()
 	var status := STYLE.status_line()
 	_detail.add_child(status)
 	STYLE.set_status(status, "Loading...", "busy")
@@ -346,12 +512,36 @@ func _open_item(id: int) -> void:
 	var data: Dictionary = res["data"]
 	var items := API.rows_of(data, "items")
 	if not res["ok"] or items.is_empty():
-		STYLE.set_status(status, str(res["message"]) if not res["ok"] else "That pack is not in the Workshop.", "error")
+		if res["ok"]:
+			STYLE.set_status(status, "")
+			_refuse("Pack not found", "It is not in the Workshop for %s. It may have been removed." % _game_name())
+		else:
+			STYLE.set_status(status, str(res["message"]), "error")
+		return
+	var item := items[0]
+	var games := _games_of(data)
+	if not RULE.supports(item, API.context_string(menu, "game_id"), RULE.accepts_of(menu), games if not games.is_empty() else _games):
+		STYLE.set_status(status, "")
+		_refuse(API.string_of(item, "name"), "This pack does not work in %s, so it cannot be used here. All packs lists the ones that do." % _game_name())
 		return
 	STYLE.set_status(status, "")
 	_read_subscribed(data)
-	var item := items[0]
 	DETAIL.fill(_detail, self, menu, item, API.rows_of(data, "credits"), _subscribe_button(id), _pictures)
+
+
+## A pack this game cannot use, said in a card rather than a page with one red line on it.
+func _refuse(title: String, why: String) -> void:
+	var card := STYLE.card()
+	var body := STYLE.card_body(card)
+	body.add_child(STYLE.heading(title, 2))
+	body.add_child(STYLE.text(why))
+	_detail.add_child(card)
+
+
+func _to_top() -> void:
+	var scroll := get_node_or_null(^"Scroll") as ScrollContainer
+	if scroll != null:
+		scroll.scroll_vertical = 0
 
 
 func _clear_detail() -> void:
@@ -367,6 +557,7 @@ func _close_item() -> void:
 	_detail.visible = false
 	_browse.visible = true
 	_clear_detail()
-	# Subscribing on the item page leaves its card out of date.
-	if not _loaded:
-		_load()
+	_to_top()
+	# Subscribing on the pack's page leaves its card out of date.
+	if _loaded and not _items.is_empty():
+		_draw_grid()

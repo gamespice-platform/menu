@@ -42,7 +42,7 @@ func _run() -> void:
 
 
 ## Each page opened in a window that never changes size: it starts at its top, with the title in view. The
-## focus a page takes as it opens used to scroll it before it had a layout, and it stayed so until a resize.
+## focus a page takes as it opens can scroll it before it has a layout, and it then stays so until a resize.
 func _test_first_layout() -> void:
 	var extent := Vector2i(1152, 648)
 	for id in PAGES:

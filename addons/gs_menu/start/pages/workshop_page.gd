@@ -1,10 +1,7 @@
 extends Control
-## The in-game Workshop: the community packs this game can load, and nothing else. Search, sort,
-## subscribe, and read one pack's page with its credits. Signed out it browses; subscribing asks the
-## menu to sign in. on_shown args: item (a pack id to open).
-##
-## The game's whole list is read once and narrowed here, so the rule in gs_start_workshop_rule.gd
-## and the counts always agree, and a search answers at once.
+## The in-game Workshop: the community packs this game can load (gs_start_workshop_rule.gd), and nothing
+## else. The whole list is read once and narrowed here, so the counts always agree with what is shown.
+## Subscribing asks a signed-out player to sign in. on_shown args: item (a pack id to open).
 
 const STYLE := preload("../gs_start_style.gd")
 const API := preload("../gs_start_api.gd")
@@ -435,7 +432,7 @@ func _card(item: Dictionary) -> Control:
 	title.clip_text = true
 	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	lines.add_child(title)
-	lines.add_child(STYLE.text(DETAIL.byline(item), true))
+	lines.add_child(STYLE.text(DETAIL.byline(item, false), true))
 	var about := API.string_of(item, "summary")
 	var summary := STYLE.text(about if about != "" else "No description yet.")
 	summary.max_lines_visible = 2

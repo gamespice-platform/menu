@@ -87,7 +87,8 @@ static func owner_name(item: Dictionary) -> String:
 	return API.string_of(owner_row, "name") if owner_row is Dictionary else ""
 
 
-static func byline(item: Dictionary) -> String:
+## `dated` adds the update day; a card leaves it out, as the line would wrap after a separator.
+static func byline(item: Dictionary, dated := true) -> String:
 	var parts := PackedStringArray()
 	var by := owner_name(item)
 	if by != "":
@@ -95,7 +96,7 @@ static func byline(item: Dictionary) -> String:
 	var count := API.number_of(item, "subscribers")
 	if count > 0:
 		parts.append("%d %s" % [count, "subscriber" if count == 1 else "subscribers"])
-	var updated := day(API.string_of(item, "updatedAt"))
+	var updated := day(API.string_of(item, "updatedAt")) if dated else ""
 	if updated != "":
 		parts.append("Updated " + updated)
 	return "  ·  ".join(parts)

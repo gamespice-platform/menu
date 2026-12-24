@@ -1,9 +1,7 @@
 extends RefCounted
 ## Which Workshop packs the running game can load, judged from the site's catalog answer.
-##
-## What a game takes is its own `provides.json` (`accepts.kinds`, `accepts.other_games`). A context
-## may carry the same block as `accepts`; KNOWN covers a shell that has not mounted the game yet.
-## The site's own answer is the outer limit: a pack it does not list on this game is never shown.
+## The game's `accepts` block (`provides.json`, or the context) decides; KNOWN covers a shell that has
+## not mounted the game yet. A pack the site does not list on this game is never shown.
 
 const API := preload("gs_start_api.gd")
 const DECLARATION := "res://provides.json"

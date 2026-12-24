@@ -91,7 +91,7 @@ func _run() -> void:
 		await _save(id)
 		if _args.has("sample"):
 			await _save_overlay(menu, id)
-	print("start menu shots done, %d scrolled" % _bad)
+	print("start menu shots done, %d scrolled or unsaved" % _bad)
 	get_tree().quit(1 if _bad > 0 else 0)
 
 
@@ -115,7 +115,10 @@ func _save(id: String) -> void:
 	await RenderingServer.frame_post_draw
 	var image := get_viewport().get_texture().get_image()
 	var name_of := "%s_%s_%dx%d.png" % [_args.get("tag", "now"), id, image.get_width(), image.get_height()]
-	image.save_png(str(_args.get("out", "screenshots/start")).path_join(name_of))
+	var folder := str(_args.get("out", "screenshots/start"))
+	DirAccess.make_dir_recursive_absolute(folder)
+	if image.save_png(folder.path_join(name_of)) != OK:
+		_bad += 1
 
 
 ## Made-up rows, to look at a page with something in it; nothing here reaches a server.

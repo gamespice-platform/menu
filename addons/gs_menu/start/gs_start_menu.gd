@@ -1,8 +1,7 @@
 extends Control
 ## The start menu every game opens on: a background, a home page, and pages other code adds.
-## Call [method setup] (before or after it enters the tree) with the context keys game_id,
-## game_name, api_base, auth, background, is_web, maps, play_options. It never starts a game
-## itself: it emits what the player asked for and the shell or game does it.
+## [method setup] takes game_id, game_name, api_base, auth, background, is_web, maps, play_options.
+## It never starts a game itself: it emits what the player asked for and the shell or game does it.
 
 signal join_requested(target: Dictionary)
 signal solo_requested(options: Dictionary)

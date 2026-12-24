@@ -9,6 +9,18 @@ menu.solo_requested.connect(_on_solo)
 
 The signals and methods are in `gs_start_menu.gd`.
 
+## Look and layout
+
+| Rule | Why |
+|---|---|
+| A page scrolls in `gs_start_scroll.gd` (`STYLE.page_body` makes one), never in a bare `ScrollContainer` with `follow_focus`. | A page takes the focus as it opens, before it has a layout. A bare container scrolls to a place that does not exist yet and stays there until the window is resized. |
+| Fill a parent with `set_anchors_and_offsets_preset`, not `set_anchors_preset`. | The second keeps the old size, so the menu stays small until a resize. |
+| Dialogs and popovers are `gs_start_overlay.gd` (`ask`, `hang`), added to the menu, not `ConfirmationDialog` or `PopupPanel`. | They share the menu's look, Escape and focus. |
+| Fields, chips, tabs, cards and empty states come from `gs_start_style.gd`. | One font, one size scale, one corner radius. |
+| The menu scales itself up in a window over 1920x1080 only when the game has no stretch mode, and puts the scale back when it hides. | Such a game draws one to one, so a 4K menu would be half size. |
+
+After a visual change run `tools/screenshot.sh start 1152x648 1920x1080` and look at the pictures. It opens every page without resizing the window, and fails if one starts scrolled.
+
 ## Optional context keys
 
 | Key | Used by | Meaning |

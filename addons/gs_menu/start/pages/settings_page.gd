@@ -35,6 +35,9 @@ func _build() -> void:
 	var game_menu := _find_game_menu(context)
 	_screen = GSMenuScreen.new()
 	_screen.name = "StartSettings"
+	_screen.heading = "Settings"
+	_screen.close_text = "Close"
+	_screen.escape_text = "to close"
 	if game_menu != null and game_menu.screen != null:
 		var source := game_menu.screen
 		_screen.kit = source.kit

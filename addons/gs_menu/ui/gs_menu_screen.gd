@@ -22,12 +22,16 @@ var kit: GSMenuKit = null
 var settings: GSSettingsManager = null
 var bindings: GSMenuBindings = null
 var config: GSMenuConfig = null
-
 var pages: Array[GSMenuPage] = []
 
 ## Sidebar actions under the pages: `{id, text, danger}`, top to bottom. An empty text hides
 ## one. [GSMenu] fills Help and Leave from its config.
 var actions: Array[Dictionary] = []
+
+## What the window and its way out are called. The start menu's Settings page is this screen with no game behind it.
+var heading: String = ""
+var close_text: String = "Resume"
+var escape_text: String = "to resume"
 
 ## Under the brand: where the player is ("Online · surf_g2g_intro").
 var subtitle: String = "":
@@ -257,7 +261,7 @@ func _sidebar() -> Control:
 	under_brand.visible = not _narrow
 	col.add_child(under_brand)
 
-	_resume = kit.primary_button("Resume")
+	_resume = kit.primary_button(close_text)
 	_resume.name = "Resume"
 	_resume.pressed.connect(close)
 	_resume.visible = not (_narrow and config.touch_ui())
@@ -354,7 +358,6 @@ func _content() -> Control:
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override(&"separation", 4)
 	wrap.add_child(col)
-
 	var head := HBoxContainer.new()
 	_title = kit.label("", kit.size_small if bar else kit.size_title, p.muted if bar else p.text, true)
 	_title.uppercase = bar
@@ -369,7 +372,7 @@ func _content() -> Control:
 		var esc := HBoxContainer.new()
 		esc.add_theme_constant_override(&"separation", 6)
 		esc.add_child(kit.keycap("Esc"))
-		esc.add_child(kit.label("to resume", kit.size_small, p.dim))
+		esc.add_child(kit.label(escape_text, kit.size_small, p.dim))
 		head.add_child(esc)
 	col.add_child(head)
 

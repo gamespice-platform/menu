@@ -25,6 +25,10 @@ const STOCK_PAGES: Array[Array] = [
 ## Seconds a page takes to slide in.
 const TRANSITION := 0.22
 const SLIDE := 36.0
+## How much darker the picture gets behind a page than behind the home page.
+const PAGE_DIM := 0.5
+## The window a pixel is drawn one to one in; a larger one without a stretch mode is scaled up.
+const DESIGN_SIZE := Vector2(1920, 1080)
 
 ## The setup dictionary, readable by pages.
 var context: Dictionary = {}
@@ -40,6 +44,12 @@ var _art: TextureRect = null
 var _margin: MarginContainer = null
 var _back_button: Button = null
 var _title: Label = null
+var _eyebrow: Label = null
+var _hint: Control = null
+var _note: Label = null
+var _dim: ColorRect = null
+var _dim_tween: Tween = null
+var _scaled: bool = false
 var _host: Control = null
 var _home: Control = null
 var _user: Control = null
@@ -57,6 +67,8 @@ func setup(p_context: Dictionary) -> void:
 func _ready() -> void:
 	if not _built:
 		_build()
+	get_window().size_changed.connect(_scale_window)
+	_scale_window()
 
 
 ## Adds or replaces a page. It enters the tree the first time it is opened.
@@ -149,6 +161,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_RESIZED and _margin != null:
 		_fit()
+	elif what == NOTIFICATION_VISIBILITY_CHANGED and is_node_ready():
+		_scale_window()
+	elif what == NOTIFICATION_EXIT_TREE:
+		_restore_window()
 	elif what == NOTIFICATION_PREDELETE:
 		for id: String in _pages:
 			var page := _pages[id].page as Control
@@ -177,11 +193,19 @@ func _build() -> void:
 	_back_button.visible = false
 	_back_button.pressed.connect(go_back)
 	top.add_child(_back_button)
+	var names := VBoxContainer.new()
+	names.add_theme_constant_override(&"separation", -2)
+	names.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	names.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	top.add_child(names)
+	_eyebrow = STYLE.heading("", 3)
+	_eyebrow.clip_text = true
+	names.add_child(_eyebrow)
 	_title = STYLE.heading("", 1)
 	_title.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_title.clip_text = true
 	_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	top.add_child(_title)
+	names.add_child(_title)
 	_user = preload("gs_start_user.gd").new()
 	_user.set(&"menu", self)
 	top.add_child(_user)
@@ -191,9 +215,7 @@ func _build() -> void:
 	_host.clip_contents = true
 	column.add_child(_host)
 
-	var note := STYLE.text("Change your avatar and customise your experience in the GameSpice app.", true)
-	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	column.add_child(note)
+	column.add_child(_build_foot())
 
 	_home = preload("pages/home_page.gd").new()
 	_home.set(&"menu", self)
@@ -203,6 +225,37 @@ func _build() -> void:
 	_apply_context()
 	_fit()
 	_home.call(&"on_shown", {})
+
+
+## The way back on the left, the account note on the right.
+func _build_foot() -> Control:
+	var foot := HBoxContainer.new()
+	foot.add_theme_constant_override(&"separation", 16)
+	var hint := HBoxContainer.new()
+	hint.add_theme_constant_override(&"separation", 8)
+	hint.add_child(STYLE.kit().keycap("Esc"))
+	hint.add_child(STYLE.kit().label("Back", STYLE.SIZE_SMALL, STYLE.palette().muted))
+	_hint = hint
+	foot.add_child(hint)
+	_note = STYLE.text("Change your avatar and customise your experience in the GameSpice app.", true)
+	_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_note.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	foot.add_child(_note)
+	return foot
+
+
+## Shows the parts around the page that depend on which page is open.
+func _dress(id: String) -> void:
+	_title.text = _title_for(id)
+	_eyebrow.text = "" if id == "" else str(context.get("game_name", "")).to_upper()
+	_eyebrow.visible = _eyebrow.text != ""
+	_back_button.visible = id != ""
+	# Hidden by its alpha, so the footer keeps its height and the page does not jump.
+	_hint.modulate.a = 0.0 if id == "" else 1.0
+	if _dim_tween != null:
+		_dim_tween.kill()
+	_dim_tween = create_tween()
+	_dim_tween.tween_property(_dim, ^"color:a", 0.0 if id == "" else PAGE_DIM, TRANSITION)
 
 
 func _register_stock_pages() -> void:
@@ -244,6 +297,9 @@ func _build_backdrop() -> void:
 	_add_full(_gradient(
 		PackedColorArray([Color(0, 0, 0, 0.45), Color(0, 0, 0, 0.0), Color(0, 0, 0, 0.0), Color(0, 0, 0, 0.6)]),
 		PackedFloat32Array([0.0, 0.2, 0.75, 1.0]), Vector2(0, 0), Vector2(0, 1), false))
+	_dim = ColorRect.new()
+	_dim.color = Color(0.02, 0.025, 0.035, 0.0)
+	_add_full(_dim)
 
 
 func _add_full(c: Control) -> void:
@@ -274,7 +330,7 @@ func _apply_context() -> void:
 	_art.texture = context.get("background") as Texture2D
 	_user.call(&"refresh")
 	_home.call(&"refresh")
-	_title.text = _title_for(_current)
+	_dress(_current)
 
 
 ## Margins follow the window, so a small window keeps its room for the page.
@@ -285,6 +341,28 @@ func _fit() -> void:
 	_margin.add_theme_constant_override(&"margin_right", side)
 	_margin.add_theme_constant_override(&"margin_top", edge)
 	_margin.add_theme_constant_override(&"margin_bottom", edge)
+
+
+## Most games draw with no stretch mode, so on a 4K screen the menu would be half the size it was designed at.
+## Such a window is scaled while the menu shows and put back when it hides; one with a scale of its own is left alone.
+func _scale_window() -> void:
+	var window := get_window()
+	if not is_visible_in_tree() or window == null or window.content_scale_mode != Window.CONTENT_SCALE_MODE_DISABLED:
+		_restore_window()
+		return
+	if not _scaled and not is_equal_approx(window.content_scale_factor, 1.0):
+		return
+	var room := Vector2(window.size) / DESIGN_SIZE
+	var factor := maxf(1.0, floorf(minf(room.x, room.y) * 4.0) / 4.0)
+	_scaled = factor > 1.0
+	if not is_equal_approx(window.content_scale_factor, factor):
+		window.content_scale_factor = factor
+
+
+func _restore_window() -> void:
+	if _scaled and get_window() != null:
+		get_window().content_scale_factor = 1.0
+	_scaled = false
 
 
 func _title_for(id: String) -> String:
@@ -302,8 +380,9 @@ func _show(id: String, args: Dictionary, forward: bool) -> void:
 	if to.get_parent() == null:
 		_host.add_child(to)
 		to.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_title.text = _title_for(id)
-	_back_button.visible = id != ""
+	# Home clips itself, with room for its focus ring.
+	_host.clip_contents = id != ""
+	_dress(id)
 	if from != to:
 		if from != null and from.has_method(&"on_hidden"):
 			from.call(&"on_hidden")

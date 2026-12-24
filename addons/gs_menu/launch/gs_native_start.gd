@@ -118,7 +118,7 @@ static func solo_only(rows: Array, map: String) -> bool:
 
 
 func _open_menu() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(DATA))
 	if not data is Dictionary:
 		# Exported: the .json is an imported resource.
@@ -161,7 +161,7 @@ func _restore_window() -> void:
 func _show_menu() -> void:
 	_menu = (load(MENU) as GDScript).new() as Control
 	add_child(_menu)
-	_menu.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_menu.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_menu.connect(&"solo_requested", _on_solo)
 	_menu.connect(&"join_requested", _on_join)
 	_menu.connect(&"sign_in_requested", _on_sign_in)

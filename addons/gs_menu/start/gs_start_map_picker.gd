@@ -325,7 +325,8 @@ func _fetch(id: String) -> void:
 		for c: Card in _cards.values():
 			if c.id == id:
 				c.picture.texture = got
-	_fetch_next()
+	# Deferred: a picture that is there at once would otherwise nest one call per map.
+	_fetch_next.call_deferred()
 
 
 func _pick(id: String) -> void:

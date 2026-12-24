@@ -8,6 +8,8 @@ const PAGES: PackedStringArray = ["home", "quickplay", "play", "solo", "host", "
 const LIMIT := 100.0
 ## A background to try, if there is one: any game's start_background.jpg.
 const ART := "res://build/start_bg.jpg"
+## `--real=<slug>` shows a game's own start data and previews, copied here from gs-server-deploy's client/start.
+const REAL := "res://build/start"
 
 
 ## Stands in for GSAuthClient: signed in, with nothing behind it.
@@ -74,6 +76,8 @@ func _run() -> void:
 	if _args.has("sample"):
 		context["credits"] = _credits()
 		context.merge(_match(), true)
+	if _args.has("real"):
+		context.merge(_real(_args["real"]), true)
 	menu.call(&"setup", context)
 	if shell:
 		# The shell sets the menu up again when a sign-in resumes.
@@ -130,19 +134,32 @@ func _shoot_play(menu: Control, id: String) -> void:
 	await get_tree().create_timer(0.8).timeout
 	_state(menu, "play", "settled")
 	await _save(id)
-	if not _args.has("sample"):
+	if not _args.has("sample") and not _args.has("pick"):
 		return
 	var picker := menu.call(&"_view", "play").get(&"_map") as Control
-	picker.call(&"_pick", "map_7")
+	picker.call(&"_pick", str(_args.get("pick", "map_7")))
 	await get_tree().create_timer(0.6).timeout
 	await _save(id + "_picked")
-	(picker.get(&"_search") as LineEdit).text = "old"
-	(picker.get(&"_search") as LineEdit).text_changed.emit("old")
+	var words := str(_args.get("search", "old"))
+	(picker.get(&"_search") as LineEdit).text = words
+	(picker.get(&"_search") as LineEdit).text_changed.emit(words)
 	await get_tree().create_timer(0.6).timeout
 	await _save(id + "_search")
 	# The other tab shares the search, so leave it as found.
 	(picker.get(&"_search") as LineEdit).text = ""
 	(picker.get(&"_search") as LineEdit).text_changed.emit("")
+
+
+## One game's shipped maps, modes, options and previews.
+func _real(slug: String) -> Dictionary:
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(REAL.path_join(slug + ".json")))
+	var data: Dictionary = parsed if parsed is Dictionary else {}
+	var options: Array = [{"key": "bot_quota", "label": "Bots", "type": "int", "default": int(data.get("bots", 0)), "min": 0, "max": 63}]
+	options.append_array(data.get("options", []))
+	return {"maps": data.get("maps", []), "modes": data.get("modes", []), "play_options": options,
+		"map_picture": func(row: Dictionary) -> Texture2D:
+			var path := REAL.path_join("previews/%s/%s.webp" % [slug, row.get("id", "")])
+			return ImageTexture.create_from_image(Image.load_from_file(path)) if FileAccess.file_exists(path) else null}
 
 
 ## 240 maps in three modes, a few with a picture and most not downloaded, and one option of each type.

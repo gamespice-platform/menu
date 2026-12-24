@@ -4,6 +4,7 @@ extends Control
 
 const STYLE := preload("../gs_start_style.gd")
 const ONLINE := preload("../gs_start_online.gd")
+const OVERLAY := preload("../gs_start_overlay.gd")
 const LIST := preload("res://addons/gs_ui/panels/gs_server_list.gd")
 ## Loaded only when the game ships gs-browser; without it the site's own info is all there is.
 const BROWSER := "res://addons/gs_browser/runtime/gs_browser.gd"
@@ -30,14 +31,13 @@ var _list: PanelContainer = null
 var _sort: OptionButton = null
 var _map: OptionButton = null
 var _mode: OptionButton = null
-var _hide_empty: CheckBox = null
-var _hide_full: CheckBox = null
-var _hide_password: CheckBox = null
-var _only_favourites: CheckBox = null
+var _hide_empty: Button = null
+var _hide_full: Button = null
+var _hide_password: Button = null
+var _only_favourites: Button = null
 var _favourite: Button = null
 var _status: Label = null
 var _prompt: Control = null
-var _prompt_title: Label = null
 var _password: LineEdit = null
 var _pending_join: String = ""
 var _redraw_queued: bool = false
@@ -56,8 +56,11 @@ func _ready() -> void:
 
 
 func on_shown(_args: Dictionary) -> void:
-	_prompt.visible = false
 	refresh()
+
+
+func on_hidden() -> void:
+	_prompt.call(&"close")
 
 
 ## Asks the site for the list again, then each server for its latency and state.
@@ -170,14 +173,14 @@ func _on_entry(entry: Object) -> void:
 
 func _build_filters() -> void:
 	var bar := HFlowContainer.new()
-	bar.add_theme_constant_override(&"h_separation", 12)
+	bar.add_theme_constant_override(&"h_separation", 8)
 	bar.add_theme_constant_override(&"v_separation", 8)
 	_column.add_child(bar)
 	_sort = STYLE.option(SORTS, "players")
 	_map = STYLE.option([{"value": "", "label": "Any map"}])
 	_mode = STYLE.option([{"value": "", "label": "Any mode"}])
 	for choice: OptionButton in [_sort, _map, _mode]:
-		choice.custom_minimum_size.x = 180.0
+		choice.custom_minimum_size.x = 170.0
 		choice.item_selected.connect(func(_index: int) -> void: _queue_redraw_list())
 		bar.add_child(choice)
 	_hide_empty = _check(bar, "Hide empty")
@@ -192,9 +195,8 @@ func _build_filters() -> void:
 	_favourite.visible = _live != null
 
 
-func _check(bar: Control, text: String) -> CheckBox:
-	var box := CheckBox.new()
-	box.text = text
+func _check(bar: Control, text: String) -> Button:
+	var box := STYLE.chip(text)
 	box.custom_minimum_size.y = STYLE.CONTROL_HEIGHT
 	box.toggled.connect(func(_on: bool) -> void: _queue_redraw_list())
 	bar.add_child(box)
@@ -208,13 +210,33 @@ func _build_list() -> void:
 	_list.set(&"empty_text", "No servers match. Refresh, change the filters, or add an address.")
 	_list.set(&"gamespice", false)
 	_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_column.add_child(_list)
+	var panel := STYLE.card()
+	panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	STYLE.card_body(panel).add_child(_list)
+	_column.add_child(panel)
 	_list.connect(&"refresh_requested", refresh)
 	_list.connect(&"join_requested", _on_join)
 	_list.connect(&"address_added", _on_address)
 	_list.connect(&"selection_changed", func(_address_key: String) -> void: _show_favourite())
+	# The accent fill marks the one button that joins; the rest of the panel stays quiet.
+	for node in _list.find_children("*", "Button", true, false):
+		var b := node as Button
+		if b.text in ["Join", "Add", "Refresh"]:
+			_dress(b, b.text == "Join")
 	_status = STYLE.status_line()
 	_column.add_child(_status)
+
+
+## GameSpice UI's list makes its own buttons; they take the look of this menu's.
+static func _dress(b: Button, primary: bool) -> void:
+	var like := STYLE.button(b.text, primary)
+	for state: StringName in [&"normal", &"hover", &"pressed", &"focus", &"disabled"]:
+		b.add_theme_stylebox_override(state, like.get_theme_stylebox(state))
+	for colour: StringName in [&"font_color", &"font_hover_color", &"font_pressed_color", &"font_focus_color", &"font_disabled_color"]:
+		b.add_theme_color_override(colour, like.get_theme_color(colour))
+	b.add_theme_font_override(&"font", like.get_theme_font(&"font"))
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	like.free()
 
 
 func _build_note() -> void:
@@ -236,38 +258,17 @@ func _build_note() -> void:
 
 
 func _build_prompt() -> void:
-	_prompt = ColorRect.new()
-	(_prompt as ColorRect).color = Color(0, 0, 0, 0.65)
-	_prompt.visible = false
-	add_child(_prompt)
-	_prompt.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var centre := CenterContainer.new()
-	_prompt.add_child(centre)
-	centre.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var card := STYLE.card()
-	card.custom_minimum_size.x = 300.0
-	centre.add_child(card)
-	var body := STYLE.card_body(card)
-	_prompt_title = STYLE.heading("Password", 2)
-	body.add_child(_prompt_title)
+	_prompt = OVERLAY.new()
+	(menu if menu != null else self).add_child(_prompt)
 	_password = STYLE.line_edit("Server password", "", true)
-	_password.text_submitted.connect(func(_text: String) -> void: _join(_pending_join, _password.text))
-	body.add_child(_password)
-	var buttons := HBoxContainer.new()
-	buttons.alignment = BoxContainer.ALIGNMENT_END
-	buttons.add_theme_constant_override(&"separation", 8)
-	body.add_child(buttons)
-	var cancel := STYLE.button("Cancel")
-	cancel.pressed.connect(func() -> void: _prompt.visible = false)
-	buttons.add_child(cancel)
-	var join := STYLE.button("Join", true)
-	join.pressed.connect(func() -> void: _join(_pending_join, _password.text))
-	buttons.add_child(join)
+	_password.text_submitted.connect(func(_text: String) -> void: _prompt.call(&"accept"))
+	(_prompt.get(&"body") as Control).add_child(_password)
+	_prompt.connect(&"confirmed", func() -> void: _join(_pending_join, _password.text))
 
 
 ## The list takes the height the page has left, and scrolls the page when that is too little.
 func _fit() -> void:
-	_list.custom_minimum_size.y = maxf(MIN_LIST_HEIGHT, size.y - 130.0)
+	_list.custom_minimum_size.y = maxf(MIN_LIST_HEIGHT, size.y - 172.0)
 
 
 func _fill_choices() -> void:
@@ -397,14 +398,12 @@ func _on_join(address: String) -> void:
 		_join(address, "")
 		return
 	_pending_join = address
-	_prompt_title.text = "%s needs a password" % _servers[address]["name"]
 	_password.text = ""
-	_prompt.visible = true
-	_password.grab_focus()
+	var called: String = _servers[address]["name"]
+	_prompt.call(&"ask", "Password needed", "%s is locked." % (called if called != "" else address), "Join", _password)
 
 
 func _join(address: String, password: String) -> void:
-	_prompt.visible = false
 	if menu == null or not _servers.has(address):
 		return
 	var server := _servers[address]

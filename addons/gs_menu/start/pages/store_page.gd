@@ -6,7 +6,10 @@ extends Control
 const STYLE := preload("../gs_start_style.gd")
 const API := preload("../gs_start_api.gd")
 const PANEL_PATH := "res://addons/gs_game/runtime/gs_game_store_panel.gd"
-const CARD_WIDTH := 300.0
+const OVERLAY := preload("../gs_start_overlay.gd")
+const PAGE_WIDTH := 1080.0
+const CARD_WIDTH := 250.0
+const GAP := 14
 const WALLET_KEYS: Dictionary = {"POINTS": "points", "CREDITS": "credits", "APP_POINTS": "appPoints"}
 
 var menu: Control = null
@@ -17,7 +20,8 @@ var _balance: Label = null
 var _status: Label = null
 var _grid: HFlowContainer = null
 var _web: Button = null
-var _confirm: ConfirmationDialog = null
+var _empty: PanelContainer = null
+var _confirm: Control = null
 
 var _script: GDScript = null
 var _buyer: Control = null
@@ -34,15 +38,20 @@ var _pictures: Dictionary = {}
 
 
 func _ready() -> void:
-	var body := STYLE.page_body(self, 1080.0)
+	var body := STYLE.page_body(self, PAGE_WIDTH)
 	var banner := HFlowContainer.new()
 	banner.add_theme_constant_override(&"h_separation", 14)
-	banner.add_child(STYLE.kit().label("Sign in to buy and to see your servers' stores.", STYLE.SIZE_BODY, STYLE.palette().muted))
+	banner.add_theme_constant_override(&"v_separation", 8)
+	var why := STYLE.text("Sign in to buy and to see your servers' stores.")
+	why.custom_minimum_size = Vector2(240, STYLE.CONTROL_HEIGHT)
+	why.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	banner.add_child(why)
 	var sign_in := STYLE.button("Sign in", true)
 	sign_in.pressed.connect(_ask_sign_in)
 	banner.add_child(sign_in)
-	_sign_in = banner
-	body.add_child(banner)
+	_sign_in = STYLE.card()
+	STYLE.card_body(_sign_in).add_child(banner)
+	body.add_child(_sign_in)
 	_tabs_slot = VBoxContainer.new()
 	body.add_child(_tabs_slot)
 	_balance = STYLE.text("")
@@ -51,20 +60,18 @@ func _ready() -> void:
 	_status = STYLE.status_line()
 	body.add_child(_status)
 	_grid = HFlowContainer.new()
-	_grid.add_theme_constant_override(&"h_separation", 14)
-	_grid.add_theme_constant_override(&"v_separation", 14)
+	_grid.add_theme_constant_override(&"h_separation", GAP)
+	_grid.add_theme_constant_override(&"v_separation", GAP)
 	body.add_child(_grid)
 	_web = STYLE.button("Open the store on the website")
 	_web.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_web.visible = false
 	_web.pressed.connect(func() -> void: API.open_link(menu, _store_url))
 	body.add_child(_web)
-	_confirm = ConfirmationDialog.new()
-	_confirm.title = "Confirm purchase"
-	_confirm.ok_button_text = "Buy"
-	_confirm.theme = STYLE.theme()
-	_confirm.confirmed.connect(_buy)
-	add_child(_confirm)
+	_confirm = OVERLAY.new()
+	_confirm.connect(&"confirmed", _buy)
+	(menu if menu != null else self).add_child(_confirm)
+	resized.connect(_fit_cards)
 
 
 func on_shown(args: Dictionary) -> void:
@@ -78,6 +85,33 @@ func on_shown(args: Dictionary) -> void:
 	# Re-read every time: balances and ownership change while the menu is open.
 	_sign_in.visible = not API.signed_in(menu)
 	_load()
+
+
+func on_hidden() -> void:
+	_confirm.call(&"close")
+
+
+## As many equal columns as fit, so the last row lines up with the ones above it.
+func _fit_cards() -> void:
+	var room := minf(size.x, PAGE_WIDTH) - 12.0
+	var columns := maxi(1, floori((room + GAP) / (CARD_WIDTH + GAP)))
+	var wide := floorf((room - GAP * (columns - 1)) / columns)
+	for c: Control in _grid.get_children():
+		c.custom_minimum_size.x = wide
+
+
+## Replaces the grid with one card that says why there is nothing in it.
+func _show_empty(title: String, why: String) -> void:
+	_drop_empty()
+	STYLE.set_status(_status, "")
+	_empty = STYLE.empty_state(title, why)
+	_grid.get_parent().add_child(_empty)
+
+
+func _drop_empty() -> void:
+	if _empty != null:
+		_empty.queue_free()
+		_empty = null
 
 
 func _follow(auth: Object) -> void:
@@ -115,7 +149,8 @@ func _load() -> void:
 	_serial += 1
 	var serial := _serial
 	if _panel_script() == null:
-		STYLE.set_status(_status, "This build has no store.", "warn")
+		_sign_in.visible = false
+		_show_empty("No store in this build", "This copy of the game was made without its store.")
 		return
 	if not _loaded:
 		_clear_grid()
@@ -135,13 +170,14 @@ func _load() -> void:
 		_loaded = false
 		_balance.visible = false
 		_web.visible = false
-		STYLE.set_status(_status, str(res["message"]), "error")
+		_show_empty("The store did not load", str(res["message"]))
 		return
 	_loaded = true
 	_show_store(res["data"])
 
 
 func _clear_grid() -> void:
+	_drop_empty()
 	for c in _grid.get_children():
 		_grid.remove_child(c)
 		c.queue_free()
@@ -174,12 +210,13 @@ func _show_store(data: Dictionary) -> void:
 	if not open:
 		STYLE.set_status(_status, "This store is closed right now.", "warn")
 	elif offers.is_empty():
-		STYLE.set_status(_status, "Nothing is for sale here yet.")
+		_show_empty("Nothing for sale yet", "Items for this game show up here when they go on sale.")
 	else:
 		STYLE.set_status(_status, "")
 	for offer: Dictionary in offers:
 		var item: Dictionary = listed.get(int(str(offer["id"])), {})
 		_grid.add_child(_card(offer, item, wallet, labels, open))
+	_fit_cards()
 
 
 func _build_tabs() -> void:
@@ -227,7 +264,7 @@ func _show_balance(wallet: Dictionary, labels: Dictionary) -> void:
 func _card(offer: Dictionary, item: Dictionary, wallet: Dictionary, labels: Dictionary, open: bool) -> Control:
 	var card := STYLE.card()
 	card.custom_minimum_size.x = CARD_WIDTH
-	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.size_flags_vertical = Control.SIZE_FILL
 	var box := STYLE.card_body(card)
 	var image_url := API.string_of(item, "imageUrl")
 	if image_url != "":
@@ -244,14 +281,20 @@ func _card(offer: Dictionary, item: Dictionary, wallet: Dictionary, labels: Dict
 	var price := "%d %s" % [int(offer["price"]), _currency_name(str(offer["currency"]), labels)]
 	if int(offer["days"]) > 0:
 		price += " every %d days" % int(offer["days"])
-	box.add_child(STYLE.heading(price, 2))
+	# Pushes the price and the button to the foot, level across a row.
+	var push := Control.new()
+	push.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	box.add_child(push)
+	var cost := STYLE.heading(price, 2)
+	cost.add_theme_color_override(&"font_color", STYLE.palette().accent)
+	box.add_child(cost)
 	var facts := PackedStringArray()
 	if offer["owned"]:
 		facts.append("Owned")
 	if int(offer["left"]) >= 0:
 		facts.append("%d left" % int(offer["left"]))
 	if not facts.is_empty():
-		box.add_child(STYLE.text("  |  ".join(facts), true))
+		box.add_child(STYLE.text(" · ".join(facts), true))
 	box.add_child(_buy_button(offer, price, wallet, open))
 	return card
 
@@ -288,8 +331,7 @@ func _buy_button(offer: Dictionary, price: String, wallet: Dictionary, open: boo
 
 func _ask_buy(offer: Dictionary, price: String) -> void:
 	_pending_offer = offer
-	_confirm.dialog_text = "Buy %s for %s?" % [str(offer["name"]), price]
-	_confirm.popup_centered()
+	_confirm.call(&"ask", "Confirm purchase", "Buy %s for %s?" % [str(offer["name"]), price], "Buy")
 
 
 ## Buys through GameSpice Game's store panel, which keeps the idempotency key across retries.

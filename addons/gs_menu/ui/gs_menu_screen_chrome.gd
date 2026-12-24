@@ -26,7 +26,9 @@ static func toolbar(screen: GSMenuScreen) -> Control:
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override(&"separation", 10)
 	col.add_child(top)
-	var brand := screen.config.brand_name if screen.config.brand_name != "" else "Menu"
+	var brand := screen.heading
+	if brand == "":
+		brand = screen.config.brand_name if screen.config.brand_name != "" else "Menu"
 	var heading := kit.label(brand, kit.size_body + 3, p.text, true)
 	heading.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	top.add_child(heading)
@@ -44,7 +46,7 @@ static func toolbar(screen: GSMenuScreen) -> Control:
 	actions_row.size_flags_stretch_ratio = 2.0
 	actions_row.add_theme_constant_override(&"h_separation", 4)
 	screen._add_action_buttons(actions_row)
-	var resume := kit.nav_button("Resume", null)
+	var resume := kit.nav_button(screen.close_text, null)
 	screen._resume = resume
 	resume.name = "Resume"
 	resume.pressed.connect(screen.close)

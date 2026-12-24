@@ -24,6 +24,12 @@ class Account extends RefCounted:
 		return self
 
 
+## Stands in for GameSpice Game's store panel, which is not in this project.
+const PANEL := """extends Control
+static func offers_from(body: Dictionary) -> Array:
+	return body.items
+"""
+
 var _args: Dictionary[String, String] = {}
 var _bad := 0
 
@@ -65,6 +71,8 @@ func _run() -> void:
 		context["background"] = ImageTexture.create_from_image(Image.load_from_file(ART))
 	if _args.has("signed"):
 		context["auth"] = Account.new()
+	if _args.has("sample"):
+		context["credits"] = _credits()
 	menu.call(&"setup", context)
 	if shell:
 		# The shell sets the menu up again when a sign-in resumes.
@@ -76,8 +84,13 @@ func _run() -> void:
 	for id in str(_args.get("pages", ",".join(PAGES))).split(","):
 		menu.call(&"open_page", id)
 		await get_tree().create_timer(float(_args.get("wait", "0.8" if id in ["home", "credits", "play"] else "4"))).timeout
+		if _args.has("sample"):
+			_fill(menu, id)
+			await get_tree().create_timer(0.6).timeout
 		_state(menu, id, "settled")
 		await _save(id)
+		if _args.has("sample"):
+			await _save_overlay(menu, id)
 	print("start menu shots done, %d scrolled" % _bad)
 	get_tree().quit(1 if _bad > 0 else 0)
 
@@ -103,3 +116,71 @@ func _save(id: String) -> void:
 	var image := get_viewport().get_texture().get_image()
 	var name_of := "%s_%s_%dx%d.png" % [_args.get("tag", "now"), id, image.get_width(), image.get_height()]
 	image.save_png(str(_args.get("out", "screenshots/start")).path_join(name_of))
+
+
+## Made-up rows, to look at a page with something in it; nothing here reaches a server.
+func _fill(menu: Control, id: String) -> void:
+	var page: Control = menu.call(&"_view", "" if id == "home" else id)
+	match id:
+		"browser":
+			page.set(&"_generation", int(page.get(&"_generation")) + 1)
+			var names: PackedStringArray = ["Harbor Nights EU", "Sample Arena 24/7", "Weekend Warmup", "Duel Yard", "Private Practice", "Empty Lot", "Long Server Name That Goes On And On For The Narrow Layout"]
+			for i in names.size():
+				var row: Dictionary = page.call(&"_record", {"id": i + 1, "host": "192.0.2.%d" % (i + 1), "port": 27015, "info": {
+					"name": names[i], "map": ["Harbor", "Dust Yard", "Old Mill"][i % 3], "gameMode": ["Casual", "Deathmatch"][i % 2],
+					"online": i != 5, "players": [24, 18, 9, 2, 1, 0, 32][i], "maxPlayers": 32, "password": i == 4}})
+				row["ping"] = -1 if i == 5 else 14 + i * 23
+				page.call(&"_add", row)
+			page.call(&"_fill_choices")
+			page.call(&"_queue_redraw_list")
+		"store":
+			var panel := GDScript.new()
+			panel.source_code = PANEL
+			panel.reload()
+			page.set(&"_script", panel)
+			page.set(&"_serial", int(page.get(&"_serial")) + 1)
+			(page.get(&"_sign_in") as Control).visible = not _args.has("signed")
+			page.call(&"_clear_grid")
+			page.call(&"_show_store", {"owner": {"kind": "app", "appId": 1}, "wallet": {"points": 900, "credits": 5}, "storeUrl": "https://example.com",
+				"servers": [{"id": 3, "name": "Harbor Nights EU", "attached": true}], "items": [
+				_offer(1, "Desert Camo", 250, "A sand pattern for every rifle you own."), _offer(2, "Supporter", 500, "A badge beside your name, a coloured name in chat and a reserved slot on every official server.", 30),
+				_offer(3, "Gold Knife", 5000, ""), _offer(4, "Night Goggles", 300, "See in the dark.", 0, true), _offer(5, "Launch Poster", 100, "A signed print for the clubhouse wall.", 0, false, 0)]})
+
+
+func _offer(id: int, title: String, price: int, about: String, days: int = 0, owned: bool = false, left: int = -1) -> Dictionary:
+	return {"id": id, "name": title, "price": price, "currency": "POINTS", "description": about, "days": days, "open": true, "left": left, "limit": 0, "held": 0, "owned": owned}
+
+
+func _credits() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for i in 7:
+		out.append({"category": "weapons" if i < 5 else "maps", "name": "Sample work %d" % (i + 1), "author": "Sample Author",
+			"licence": "CC BY 4.0", "url": "https://example.com/work", "note": "Retextured" if i % 2 == 0 else ""})
+	return out
+
+
+## What opens over a page: the account card, the password prompt and the purchase question.
+func _save_overlay(menu: Control, id: String) -> void:
+	var page: Control = menu.call(&"_view", "" if id == "home" else id)
+	match id:
+		"home":
+			if not _args.has("signed"):
+				return
+			((menu.get(&"_user") as Control).get_child(0) as Button).pressed.emit()
+		"browser":
+			page.call(&"_on_join", "192.0.2.5:27015")
+		"store":
+			page.call(&"_ask_buy", {"name": "Desert Camo"}, "250 points")
+		_:
+			return
+	await get_tree().create_timer(0.5).timeout
+	await _save(id + "_overlay")
+	get_viewport().push_input(_escape())
+	await get_tree().create_timer(0.4).timeout
+
+
+func _escape() -> InputEventKey:
+	var key := InputEventKey.new()
+	key.keycode = KEY_ESCAPE
+	key.pressed = true
+	return key

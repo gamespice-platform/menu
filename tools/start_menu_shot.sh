@@ -2,7 +2,7 @@
 # Opens the start menu in a native window that is never resized and saves every page to screenshots/start/;
 # fails when a page opens scrolled away from its top. Run it on a GPU box: gpu.sh shot.
 #
-#   tools/start_menu_shot.sh [WxH ...] [-- --shell --signed --pages=home,store --tag=after]
+#   tools/start_menu_shot.sh [WxH ...] [-- --shell --signed --sample --pages=home,store --tag=after]
 set -uo pipefail
 cd "$(dirname "$0")/.."
 sizes=()

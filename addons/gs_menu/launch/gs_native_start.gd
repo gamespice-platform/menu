@@ -58,6 +58,8 @@ func _ready() -> void:
 		return
 	if goes_straight_in(OS.has_feature("web"), OS.has_feature("dedicated_server"),
 			DisplayServer.get_name(), OS.get_cmdline_user_args()) or not ResourceLoader.exists(MENU):
+		if not OS.has_feature("web") and not OS.has_feature("dedicated_server") and DisplayServer.get_name() != "headless":
+			_cover_launch()
 		_enter_game.call_deferred()
 		return
 	_open_menu()
@@ -247,14 +249,19 @@ func _on_solo(options: Dictionary) -> void:
 	if _bots >= 0 and not get_tree().node_added.is_connected(_apply_bots):
 		get_tree().node_added.connect(_apply_bots)
 	_ask_solo_map(str(options.get("map", "")))
-	var cover := COVER.new()
-	cover.setup(self, str(context_from(_data)["game_name"]))
-	get_tree().root.add_child(cover)
+	_cover_launch()
 	# Two frames, so it is on screen before the scene change blocks on the game's load. Not
 	# `frame_post_draw`, which a headless run never emits.
 	await get_tree().process_frame
 	await get_tree().process_frame
 	_enter_game()
+
+
+## On the root, so it outlives this scene.
+func _cover_launch() -> void:
+	var cover := COVER.new()
+	cover.setup(self, str(context_from(_data)["game_name"]))
+	get_tree().root.add_child.call_deferred(cover)
 
 
 func _ask_solo_map(map: String) -> void:
@@ -337,7 +344,8 @@ static func _apply_bots(node: Node) -> void:
 
 func _enter_game() -> void:
 	# The base value: a feature override is what brought us here.
-	get_tree().change_scene_to_file(str(ProjectSettings.get_setting("application/run/main_scene")))
+	if get_tree().change_scene_to_file(str(ProjectSettings.get_setting("application/run/main_scene"))) != OK:
+		get_tree().call_group(&"gs_launch_cover", &"queue_free")
 
 
 ## Said at the bottom of the menu, and on the play page's own status line when it has one.

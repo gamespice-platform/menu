@@ -426,6 +426,9 @@ func _prune(list: Array[Object]) -> void:
 func _store_window(why: StringName) -> void:
 	if DisplayServer.get_name() == "headless" or GSPlatform.is_web() or not _has(&"window_mode"):
 		return
+	# Games share the shell's file: booting one must not replace what the player last chose.
+	if why == &"applied" and FileAccess.file_exists(WINDOW_STORE.file_path()):
+		return
 	var size := parse_size(settings.get_string(&"window_size")) if _has(&"window_size") else Vector2i.ZERO
 	WINDOW_STORE.save(settings.get_string(&"window_mode"), size, why != &"applied")
 

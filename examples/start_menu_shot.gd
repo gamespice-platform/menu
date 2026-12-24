@@ -99,7 +99,7 @@ func _run() -> void:
 		await _save(id)
 		if _args.has("sample"):
 			await _save_overlay(menu, id)
-	print("start menu shots done, %d scrolled" % _bad)
+	print("start menu shots done, %d scrolled or unsaved" % _bad)
 	get_tree().quit(1 if _bad > 0 else 0)
 
 
@@ -123,9 +123,10 @@ func _save(id: String) -> void:
 	await RenderingServer.frame_post_draw
 	var image := get_viewport().get_texture().get_image()
 	var name_of := "%s_%s_%dx%d.png" % [_args.get("tag", "now"), id, image.get_width(), image.get_height()]
-	var out := str(_args.get("out", "screenshots/start"))
-	var _made := DirAccess.make_dir_recursive_absolute(out)
-	image.save_png(out.path_join(name_of))
+	var folder := str(_args.get("out", "screenshots/start"))
+	DirAccess.make_dir_recursive_absolute(folder)
+	if image.save_png(folder.path_join(name_of)) != OK:
+		_bad += 1
 
 
 ## The play page with its choice made: a map picked half way down the list, then the list searched.
@@ -209,6 +210,8 @@ func _fill(menu: Control, id: String) -> void:
 				page.call(&"_add", row)
 			page.call(&"_fill_choices")
 			page.call(&"_queue_redraw_list")
+		"workshop":
+			_fill_workshop(page)
 		"store":
 			var panel := GDScript.new()
 			panel.source_code = PANEL
@@ -221,6 +224,24 @@ func _fill(menu: Control, id: String) -> void:
 				"servers": [{"id": 3, "name": "Harbor Nights EU", "attached": true}], "items": [
 				_offer(1, "Desert Camo", 250, "A sand pattern for every rifle you own."), _offer(2, "Supporter", 500, "A badge beside your name, a coloured name in chat and a reserved slot on every official server.", 30),
 				_offer(3, "Gold Knife", 5000, ""), _offer(4, "Night Goggles", 300, "See in the dark.", 0, true), _offer(5, "Launch Poster", 100, "A signed print for the clubhouse wall.", 0, false, 0)]})
+
+
+func _fill_workshop(page: Control) -> void:
+	var names: PackedStringArray = ["Harbor District", "Old Mill", "Dust Yard Remastered With A Very Long Pack Name", "Night Rail", "Quarry"]
+	var items: Array[Dictionary] = []
+	for i in names.size():
+		items.append({"id": i + 1, "name": names[i], "kinds": ["map"], "summary": "A sample pack with a short line about the place, its size and the modes it suits." if i != 3 else "",
+			"version": "1.%d.0" % i, "bytes": 48_000_000 * (i + 1), "subscribers": 900 - i * 170, "createdAt": "2026-11-0%dT10:00:00Z" % (i + 1), "updatedAt": "2026-12-1%dT10:00:00Z" % i,
+			"official": i == 0, "owner": {"name": "Sample Author", "url": "https://example.com/author"},
+			"description": "# About\n\nA **sample** pack.\n\n- One map\n- Two modes\n\n[Website](https://example.com)"})
+	page.set(&"_serial", int(page.get(&"_serial")) + 1)
+	page.set(&"_items", items)
+	page.set(&"_loaded", true)
+	(page.get(&"_retry") as Control).visible = false
+	(page.get(&"_empty") as Control).visible = false
+	(page.get(&"_status") as Label).visible = false
+	page.call(&"_fill_kinds")
+	page.call(&"_draw_grid")
 
 
 func _offer(id: int, title: String, price: int, about: String, days: int = 0, owned: bool = false, left: int = -1) -> Dictionary:
@@ -247,6 +268,12 @@ func _save_overlay(menu: Control, id: String) -> void:
 			page.call(&"_on_join", "192.0.2.5:27015")
 		"store":
 			page.call(&"_ask_buy", {"name": "Desert Camo"}, "250 points")
+		"workshop":
+			page.call(&"_open_item", 1)
+			page.set(&"_item_serial", int(page.get(&"_item_serial")) + 1)
+			page.call(&"_present", (page.get(&"_items") as Array)[0], [
+				{"name": "Sample Author", "role": "Level design", "date": "2026-11-01", "url": "https://example.com/author"},
+				{"name": "Second Author", "role": "Textures", "about": "Painted the brick set."}] as Array[Dictionary])
 		_:
 			return
 	await get_tree().create_timer(0.5).timeout

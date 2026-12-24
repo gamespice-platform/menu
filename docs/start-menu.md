@@ -14,6 +14,7 @@ The signals and methods are in `gs_start_menu.gd`.
 | Rule | Why |
 |---|---|
 | A page scrolls in `gs_start_scroll.gd` (`STYLE.page_body` makes one), never in a bare `ScrollContainer` with `follow_focus`. | A page takes the focus as it opens, before it has a layout. A bare container scrolls to a place that does not exist yet and stays there until the window is resized. |
+| A page with a view inside it (an open pack in the Workshop) has `on_back() -> bool` and returns `true` when it closed that view. | Escape, the gamepad cancel button and Back all go through `go_back`, so each closes the inner view first and the page second. |
 | Fill a parent with `set_anchors_and_offsets_preset`, not `set_anchors_preset`. | The second keeps the old size, so the menu stays small until a resize. |
 | Dialogs and popovers are `gs_start_overlay.gd` (`ask`, `hang`), added to the menu, not `ConfirmationDialog` or `PopupPanel`. | They share the menu's look, Escape and focus. |
 | Fields, chips, tabs, cards and empty states come from `gs_start_style.gd`. | One font, one size scale, one corner radius. |

@@ -17,6 +17,7 @@ enum Kind { LEAD, ROW, SMALL }
 var menu: Control = null
 
 var _name: Label = null
+var _scroll: ScrollContainer = null
 var _list: VBoxContainer = null
 var _head: VBoxContainer = null
 var _grid: GridContainer = null
@@ -25,6 +26,7 @@ var _entries: Array[Button] = []
 
 func _ready() -> void:
 	var scroll := SCROLL.new()
+	_scroll = scroll
 	add_child(scroll)
 	scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	# Room for the focus ring, which the scroll would cut; the entries still line up with the header.
@@ -66,6 +68,11 @@ func refresh() -> void:
 		return
 	var context: Dictionary = menu.get(&"context")
 	_name.text = str(context.get("game_name", "GameSpice"))
+	# The entries are made again, so the one a keyboard or gamepad was on gets its focus back.
+	var held := &""
+	for entry in _entries:
+		if entry.has_focus():
+			held = entry.name
 	for c in _list.get_children():
 		_list.remove_child(c)
 		c.queue_free()
@@ -86,6 +93,10 @@ func refresh() -> void:
 		_grid.add_child(exit)
 	_list.add_child(_grid)
 	_fit()
+	for entry in _entries:
+		if held != &"" and entry.name == held:
+			_scroll.call(&"to_top")
+			entry.grab_focus()
 
 
 func on_shown(_args: Dictionary) -> void:

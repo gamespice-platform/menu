@@ -16,9 +16,15 @@ func _init() -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_ENTER_TREE or what == NOTIFICATION_VISIBILITY_CHANGED:
-		follow_focus = false
-		_frames = 0
-		set_process(true)
+		to_top()
+
+
+## Back to the top, and held there until what was just put in has a layout.
+func to_top() -> void:
+	follow_focus = false
+	scroll_vertical = 0
+	_frames = 0
+	set_process(true)
 
 
 func _process(_delta: float) -> void:

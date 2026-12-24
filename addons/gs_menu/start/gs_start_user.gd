@@ -86,6 +86,10 @@ func _identity() -> Object:
 func _follow(auth: Object) -> void:
 	if auth == _auth:
 		return
+	if is_instance_valid(_auth):
+		for pair: Array in [[&"signed_in", _on_signed_in], [&"signed_out", refresh]]:
+			if _auth.has_signal(pair[0]) and _auth.is_connected(pair[0], pair[1]):
+				_auth.disconnect(pair[0], pair[1])
 	_auth = auth
 	if auth == null:
 		return
@@ -125,7 +129,7 @@ func _fetch_avatar(url: String) -> void:
 		_picture = null
 		_avatar.texture = null
 	_avatar_url = url
-	if not (url.begins_with("https://") or url.begins_with("http://")):
+	if _picture != null or not (url.begins_with("https://") or url.begins_with("http://")):
 		return
 	var request := HTTPRequest.new()
 	request.body_size_limit = 4 * 1024 * 1024

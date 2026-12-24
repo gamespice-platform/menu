@@ -33,14 +33,17 @@ func _run() -> void:
 				_check(ok, "%s%s loads" % [dir.trim_prefix("res://addons/gs_menu/"), file])
 	if all_loaded:
 		await _test_first_layout()
+		_test_workshop_rule()
+		_test_markdown()
 		await _test_menu()
 		await _test_match()
+		await _test_back_and_focus()
 	print("\n%d passed, %d failed" % [_passed, _failed])
 	get_tree().quit(1 if _failed > 0 or _passed == 0 else 0)
 
 
 ## Each page opened in a window that never changes size: it starts at its top, with the title in view. The
-## focus a page takes as it opens used to scroll it before it had a layout, and it stayed so until a resize.
+## focus a page takes as it opens can scroll it before it has a layout, and it then stays so until a resize.
 func _test_first_layout() -> void:
 	var extent := Vector2i(1152, 648)
 	for id in PAGES:
@@ -66,6 +69,43 @@ func _test_first_layout() -> void:
 			_check(not list.is_empty() and (list[0] as ScrollContainer).get_v_scroll_bar().max_value <= view.size.y + 1.0, "the home page needs no scrolling at %dx%d" % [extent.x, extent.y])
 		holder.queue_free()
 		await get_tree().process_frame
+
+
+## Rows shaped like the site's catalog answer: which packs each kind of game is shown.
+func _test_workshop_rule() -> void:
+	var rule := load(START + "gs_start_workshop_rule.gd") as GDScript
+	var arena := {"id": 1, "url": "fatal-contact", "contentId": "gamemann/game-fatal-contact", "name": "Fatal Contact"}
+	var open := {"id": 2, "url": "playlot", "contentId": "gamemann/game-playlot", "name": "Playlot"}
+	var bowl := {"id": 3, "url": "hungario", "contentId": "gamemann/game-hungario", "name": "Hungario"}
+	var games: Array[Dictionary] = [arena, open, bowl]
+	var items: Array[Dictionary] = [
+		{"id": 10, "kinds": ["map"], "compat": "any", "appId": 1, "games": games},
+		{"id": 11, "kinds": ["map"], "compat": "any", "appId": 2, "games": games},
+		{"id": 12, "kinds": ["weapon"], "compat": "any", "appId": 1, "games": games},
+		{"id": 13, "kinds": ["map"], "compat": "listed", "appId": 2, "games": [arena]},
+		{"id": 14, "kinds": ["map"], "compat": "any", "appId": 99, "games": games},
+		{"id": 15, "kinds": ["map"], "compat": "any", "appId": 1, "games": [open]},
+	]
+	var known: Dictionary = rule.get_script_constant_map()["KNOWN"]
+	var ids := func(game: String, accepts: Dictionary) -> Array:
+		return (rule.call(&"supported", items, game, accepts, games) as Array).map(func(item: Dictionary) -> int: return item["id"])
+	_check(ids.call("fatal-contact", known["fatal-contact"]) == [10, 13, 14], "a map game is shown its own maps, maps listed for it and maps of no game")
+	_check(ids.call("gamemann/game-hungario", known["hungario"]) == [14], "another game's maps stay out of a game sharing their map kind")
+	_check(ids.call("playlot", known["playlot"]) == [10, 11, 12, 14, 15], "a game taking other games' content is shown all the site lists for it")
+	_check(ids.call("nowhere", {}) == [] and ids.call("", {}) == [], "a game the site does not list is shown nothing")
+
+
+func _test_markdown() -> void:
+	var text: String = (load(START + "gs_start_markdown.gd") as GDScript).call(&"bbcode", "\n".join([
+		"![banner](https://x.test/a.png)", "# Title", "Some **bold** and `a[b]` [site](https://x.test/p) [file](docs/a.md).",
+		"<!-- note -->", "- one", "- two", "", "| A | B |", "| --- | --- |", "| 1 | 2 |", "", "```", "x = [1]", "```", "last"]))
+	_check("[b]Title[/b]" in text and "[b]bold[/b]" in text, "Markdown headings and bold are drawn")
+	_check("[url=https://x.test/p]site[/url]" in text and not "docs/a.md" in text, "only web links are clickable")
+	_check("[code]a[lb]b][/code]" in text and "x = [lb]1]" in text, "brackets in code are not read as tags")
+	_check(text.count("[cell]") == 4 and not "---" in text and text.count("\u2022") == 2, "Markdown tables and lists are drawn")
+	var bare: String = (load(START + "gs_start_markdown.gd") as GDScript).call(&"bbcode", "See <https://x.test/q> <b>now</b>")
+	_check("https://x.test/q" in bare and not "<" in bare, "a bare address in angle brackets keeps its text")
+	_check(not "banner" in text and not "note" in text and text.ends_with("last"), "pictures and comments are left out and nothing after them is lost")
 
 
 func _test_menu() -> void:
@@ -224,6 +264,43 @@ func _test_modes(menu: Control, play: Control) -> void:
 	var quick: Control = menu.call(&"_view", "quickplay")
 	quick.call(&"_fill_maps")
 	_check(not (quick.get(&"_mode_field") as Control).visible and ((quick.get(&"_map") as Control).get(&"_filters") as Control).visible, "quick play filters by modes servers do not report")
+
+
+## Back leaves an open pack before the Workshop, and what is rebuilt under the player keeps its place.
+func _test_back_and_focus() -> void:
+	var holder := Control.new()
+	holder.size = Vector2(1152, 648)
+	add_child(holder)
+	var menu: Control = (load(START + "gs_start_menu.gd") as GDScript).new()
+	menu.call(&"setup", {"game_id": "demo", "game_name": "Demo", "api_base": "http://127.0.0.1:9", "is_web": false})
+	holder.add_child(menu)
+	await get_tree().process_frame
+	var home: Control = menu.call(&"_view", "")
+	var entries: Array = home.get(&"_entries")
+	var held := entries[entries.size() - 1] as Button
+	var held_name := held.name
+	held.grab_focus()
+	home.call(&"refresh")
+	var now := get_viewport().gui_get_focus_owner()
+	_check(now != null and now != held and now.name == held_name, "the home page keeps the focused entry when it is made again")
+	menu.call(&"open_page", "workshop")
+	var shop: Control = menu.call(&"_view", "workshop")
+	shop.call(&"_open_item", 5)
+	menu.call(&"go_back")
+	_check(menu.call(&"current_page") == "workshop" and (shop.get(&"_browse") as Control).visible, "Back from a pack returns to the list")
+	var cancel := InputEventAction.new()
+	cancel.action = &"ui_cancel"
+	cancel.pressed = true
+	get_viewport().push_input(cancel)
+	_check(menu.call(&"current_page") == "", "a cancel from any device then leaves the Workshop")
+	menu.call(&"open_page", "credits")
+	var other := Control.new()
+	menu.call(&"add_page", "credits", "Credits", other, 90)
+	_check(menu.call(&"current_page") == "credits" and other.is_visible_in_tree(), "replacing the open page shows the new one")
+	await get_tree().process_frame
+	holder.queue_free()
+	for frame in 6:
+		await get_tree().process_frame
 
 
 ## Waits for the page's slide to end; false when it has not after 3 s.

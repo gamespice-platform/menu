@@ -10,7 +10,8 @@ extends Control
 ## `settings_dir` (only when it is not the default) and `bots` (the solo default; absent, no option).
 ## Hosting needs `server_scene` and `module` (as in `game.yml`); `max_players` is optional.
 ## The map picker is `maps` (ids or `{id, name}`) or `maps_script`, a script with a static
-## `start_menu_maps()` returning ids. The choice reaches a solo game as `GSRegistry` `gs_solo`
+## `start_menu_maps()` returning the same; a row with `solo_only` (downloaded when picked) is refused
+## for hosting. The choice reaches a solo game as `GSRegistry` `gs_solo`
 ## `start_map`, a hosted one as `--map <id>` and, when given, the console's `map_command <id>`.
 ## `id` is also the app the server is listed under on TMC.
 ##
@@ -99,6 +100,11 @@ static func maps_from(data: Dictionary) -> Array:
 	if not rows.is_empty():
 		rows.push_front({"id": "", "name": "Default map"})
 	return rows
+
+
+## Whether the row for [param map] is one only a solo game can fetch: a self-hosted server has no content client.
+static func solo_only(rows: Array, map: String) -> bool:
+	return map != "" and rows.any(func(row: Dictionary) -> bool: return str(row.get("id", "")) == map and bool(row.get("solo_only", false)))
 
 
 func _open_menu() -> void:
@@ -226,6 +232,9 @@ func _ask_solo_map(map: String) -> void:
 func _host(options: Dictionary, extra: Dictionary) -> void:
 	if str(_data.get("server_scene", "")) == "" or str(_data.get("module", "")) == "":
 		_say("Hosting is not set up for this game.")
+		return
+	if solo_only(context_from(_data)["maps"], str(options.get("map", ""))):
+		_say("That map is downloaded for single player only. Pick another map to host.")
 		return
 	var settings := options.duplicate()
 	var _had := settings.erase("extra")

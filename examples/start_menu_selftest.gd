@@ -68,6 +68,10 @@ func _test_menu() -> void:
 		play.set(&"_mode", mode)
 		var asked: Dictionary = play.call(&"options")
 		_check(asked["mode"] == mode and asked.has_all(["map", "bind_ip", "port", "web_clients", "web_port", "server_name", "password", "register_tmc", "extra"]), "%s carries every key" % mode)
+	var native := load(LAUNCH + "gs_native_start.gd") as GDScript
+	var rows := [{"id": "held", "name": "Held"}, {"id": "fetched", "name": "Fetched", "solo_only": true}]
+	_check(native.call(&"solo_only", rows, "fetched"), "a map only solo can fetch is refused for hosting")
+	_check(not native.call(&"solo_only", rows, "held") and not native.call(&"solo_only", rows, ""), "a held map can be hosted")
 	holder.queue_free()
 	await get_tree().process_frame
 

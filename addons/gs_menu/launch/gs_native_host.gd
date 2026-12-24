@@ -185,7 +185,7 @@ func _list_on_tmc(server: Node, console: Object, site: String, map: String) -> v
 		var auth_config := CLASSES.find("GSAuthConfig")
 		site = str(auth_config.new().get(&"backbone_url")) if auth_config != null else ""
 	if cvar == null or site == "":
-		push_warning("This server cannot be listed in TMC's browser: no sv_register_tmc or no site.")
+		GSLog.warn("menu.start", "this server cannot be listed in TMC's browser", {"has_cvar": cvar != null, "site": site})
 		return
 	cvar.call(&"force_set", "1")
 	var register: Node = (load(REGISTER) as GDScript).call(&"attach", self, server, site)

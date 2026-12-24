@@ -380,6 +380,8 @@ func _show(id: String, args: Dictionary, forward: bool) -> void:
 	if to.get_parent() == null:
 		_host.add_child(to)
 		to.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	# Home clips itself, with room for its focus ring.
+	_host.clip_contents = id != ""
 	_dress(id)
 	if from != to:
 		if from != null and from.has_method(&"on_hidden"):

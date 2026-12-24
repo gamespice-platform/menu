@@ -7,7 +7,7 @@ const STYLE := preload("../gs_start_style.gd")
 const API := preload("../gs_start_api.gd")
 const PANEL_PATH := "res://addons/gs_game/runtime/gs_game_store_panel.gd"
 const OVERLAY := preload("../gs_start_overlay.gd")
-const PAGE_WIDTH := 1080.0
+const PAGE_WIDTH := 1360.0
 const CARD_WIDTH := 250.0
 const GAP := 14
 const WALLET_KEYS: Dictionary = {"POINTS": "points", "CREDITS": "credits", "APP_POINTS": "appPoints"}
@@ -53,6 +53,7 @@ func _ready() -> void:
 	STYLE.card_body(_sign_in).add_child(banner)
 	body.add_child(_sign_in)
 	_tabs_slot = VBoxContainer.new()
+	_tabs_slot.visible = false
 	body.add_child(_tabs_slot)
 	_balance = STYLE.text("")
 	_balance.visible = false
@@ -279,24 +280,23 @@ func _card(offer: Dictionary, item: Dictionary, wallet: Dictionary, labels: Dict
 		about.max_lines_visible = 3
 		about.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		box.add_child(about)
-	var price := "%d %s" % [int(offer["price"]), _currency_name(str(offer["currency"]), labels)]
-	if int(offer["days"]) > 0:
-		price += " every %d days" % int(offer["days"])
+	var amount := "%d %s" % [int(offer["price"]), _currency_name(str(offer["currency"]), labels)]
+	var period := "every %d days" % int(offer["days"]) if int(offer["days"]) > 0 else ""
 	# Pushes the price and the button to the foot, level across a row.
 	var push := Control.new()
 	push.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(push)
-	var cost := STYLE.heading(price, 2)
+	var cost := STYLE.heading(amount, 2)
 	cost.add_theme_color_override(&"font_color", STYLE.palette().accent)
 	box.add_child(cost)
-	var facts := PackedStringArray()
+	var facts := PackedStringArray([period] if period != "" else [])
 	if offer["owned"]:
 		facts.append("Owned")
 	if int(offer["left"]) >= 0:
 		facts.append("%d left" % int(offer["left"]))
 	if not facts.is_empty():
 		box.add_child(STYLE.text(" · ".join(facts), true))
-	box.add_child(_buy_button(offer, price, wallet, open))
+	box.add_child(_buy_button(offer, (amount + " " + period).strip_edges(), wallet, open))
 	return card
 
 

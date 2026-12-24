@@ -8,6 +8,7 @@ const COLUMN := 460.0
 const HEAD_WIDTH := 820.0
 ## Pages after the first that still get a row of their own; the others go in the grid.
 const ROWS := 2
+const RING := 4
 ## The page heights where the entries get their subtitles, and where the title gets its full size.
 const NORMAL_HEIGHT := 440.0
 const ROOMY_HEIGHT := 640.0
@@ -26,12 +27,20 @@ func _ready() -> void:
 	var scroll := SCROLL.new()
 	add_child(scroll)
 	scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	# Room for the focus ring, which the scroll would cut; the entries still line up with the header.
+	scroll.offset_left = -RING
+	var inset := MarginContainer.new()
+	inset.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	inset.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	inset.add_theme_constant_override(&"margin_left", RING)
+	inset.add_theme_constant_override(&"margin_right", RING)
+	scroll.add_child(inset)
 	var v := VBoxContainer.new()
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	v.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.add_theme_constant_override(&"separation", 22)
-	scroll.add_child(v)
+	inset.add_child(v)
 	_head = VBoxContainer.new()
 	_head.add_theme_constant_override(&"separation", 6)
 	_head.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -102,9 +111,9 @@ func _fit() -> void:
 	if _grid == null:
 		return
 	var normal := size.y >= NORMAL_HEIGHT
-	var width := minf(COLUMN, size.x)
+	var width := minf(COLUMN, size.x - RING)
 	_list.custom_minimum_size.x = width
-	_head.custom_minimum_size.x = minf(HEAD_WIDTH, size.x)
+	_head.custom_minimum_size.x = minf(HEAD_WIDTH, size.x - RING)
 	var hero := STYLE.SIZE_TITLE
 	if size.x >= 520.0 and normal:
 		hero = STYLE.SIZE_HERO + (20 if size.y >= ROOMY_HEIGHT else 4)

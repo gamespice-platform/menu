@@ -5,10 +5,10 @@ extends Node
 
 const START := "res://addons/gs_menu/start/"
 const LAUNCH := "res://addons/gs_menu/launch/"
-const SIZES: Array[Vector2i] = [Vector2i(1600, 900), Vector2i(1280, 600), Vector2i(480, 854)]
+const SIZES: Array[Vector2i] = [Vector2i(1600, 900), Vector2i(1280, 600), Vector2i(480, 854), Vector2i(800, 600), Vector2i(3440, 1440)]
 const PAGES: PackedStringArray = ["home", "quickplay", "play", "browser", "workshop", "store", "settings", "credits"]
 ## Seconds before the run is called stuck.
-const LIMIT := 90.0
+const LIMIT := 150.0
 
 var _passed := 0
 var _failed := 0
@@ -32,9 +32,39 @@ func _run() -> void:
 				all_loaded = all_loaded and ok
 				_check(ok, "%s%s loads" % [dir.trim_prefix("res://addons/gs_menu/"), file])
 	if all_loaded:
+		await _test_first_layout()
 		await _test_menu()
 	print("\n%d passed, %d failed" % [_passed, _failed])
 	get_tree().quit(1 if _failed > 0 or _passed == 0 else 0)
+
+
+## Each page opened in a window that never changes size: it starts at its top, with the title in view. The
+## focus a page takes as it opens used to scroll it before it had a layout, and it stayed so until a resize.
+func _test_first_layout() -> void:
+	var extent := Vector2i(1152, 648)
+	for id in PAGES:
+		var holder := Control.new()
+		holder.size = extent
+		add_child(holder)
+		var menu: Control = (load(START + "gs_start_menu.gd") as GDScript).new()
+		menu.call(&"setup", {"game_id": "demo", "game_name": "Demo", "api_base": "http://127.0.0.1:9", "is_web": false, "maps": [{"id": "one", "name": "One"}]})
+		holder.add_child(menu)
+		if id != "home":
+			menu.call(&"open_page", id)
+		var view: Control = menu.call(&"_view", "" if id == "home" else id)
+		var settled := await _settled(view)
+		_check(settled and menu.size == Vector2(extent), "%s fills the window from the start" % id)
+		var off := ""
+		for node in view.find_children("*", "ScrollContainer", true, false):
+			var scroll := node as ScrollContainer
+			if scroll.is_visible_in_tree() and scroll.scroll_vertical != 0:
+				off = "%s scrolled by %d" % [view.get_path_to(scroll), scroll.scroll_vertical]
+		_check(off == "", "%s opens at its top%s" % [id, "" if off == "" else ": " + off])
+		if id == "home":
+			var list := view.find_children("*", "ScrollContainer", true, false)
+			_check(not list.is_empty() and (list[0] as ScrollContainer).get_v_scroll_bar().max_value <= view.size.y + 1.0, "the home page needs no scrolling at %dx%d" % [extent.x, extent.y])
+		holder.queue_free()
+		await get_tree().process_frame
 
 
 func _test_menu() -> void:

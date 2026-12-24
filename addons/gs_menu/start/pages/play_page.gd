@@ -428,6 +428,9 @@ func _summarise() -> void:
 		words.append(str(row["detail"]))
 	if not bool(row.get("downloaded", true)):
 		words.append("Downloads when you start")
+	if not _form.use_main and not words.is_empty():
+		_summary.text = words[0]  # A game with no maps to pick says its mode, not "Default map".
+		words.remove_at(0)
 	_summary_detail.text = "  |  ".join(words)
 	_summary_detail.visible = _summary_detail.text != "" and _status.text == ""
 	_summary.visible = _form.use_main or not _modes.is_empty()

@@ -6,6 +6,9 @@ const STYLE := preload("../gs_start_style.gd")
 const ONLINE := preload("../gs_start_online.gd")
 const OVERLAY := preload("../gs_start_overlay.gd")
 const LIST := preload("res://addons/gs_ui/panels/gs_server_list.gd")
+const EMPTY_BUSY := "Looking for servers..."
+const EMPTY_FAILED := "The server list could not be reached. Refresh, or add an address."
+const EMPTY_NONE := "No servers match. Refresh, change the filters, or add an address."
 ## Loaded only when the game ships gs-browser; without it the site's own info is all there is.
 const BROWSER := "res://addons/gs_browser/runtime/gs_browser.gd"
 const TARGET := "res://addons/gs_browser/core/gs_browser_target.gd"
@@ -28,6 +31,7 @@ var _keys: Dictionary[String, String] = {}
 var _live: Node = null
 var _column: VBoxContainer = null
 var _list: PanelContainer = null
+var _empty: Label = null
 var _sort: OptionButton = null
 var _map: OptionButton = null
 var _mode: OptionButton = null
@@ -68,6 +72,7 @@ func refresh() -> void:
 	_generation += 1
 	var mine := _generation
 	STYLE.set_status(_status, "Getting the server list...", "busy")
+	_say_empty(EMPTY_BUSY)
 	var context: Dictionary = {} if menu == null else menu.get(&"context")
 	var app := str(context.get("game_id", "")).uri_encode()
 	var found: Array[Dictionary] = []
@@ -79,6 +84,7 @@ func refresh() -> void:
 			return
 		if not reply["ok"]:
 			STYLE.set_status(_status, str(reply["error"]), "error")
+			_say_empty(EMPTY_FAILED)
 			return
 		var body: Dictionary = reply["body"]
 		var rows: Array = body.get("data", [])
@@ -100,10 +106,17 @@ func refresh() -> void:
 		_live.call(&"clear")
 	for server: Dictionary in found + typed:
 		_add(server)
+	_say_empty(EMPTY_NONE)
 	_fill_choices()
 	_queue_redraw_list()
 	if _live != null:
 		_live.call(&"refresh_known")
+
+
+## What an empty list says; the list itself only reads its text when it is built.
+func _say_empty(text: String) -> void:
+	if _empty != null:
+		_empty.text = text
 
 
 func _record(row: Dictionary) -> Dictionary:
@@ -207,7 +220,7 @@ func _build_list() -> void:
 	_list = LIST.new()
 	_list.set(&"title", "")
 	_list.set(&"eyebrow_text", "")
-	_list.set(&"empty_text", "No servers match. Refresh, change the filters, or add an address.")
+	_list.set(&"empty_text", EMPTY_BUSY)
 	_list.set(&"gamespice", false)
 	_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var panel := STYLE.card()
@@ -218,6 +231,9 @@ func _build_list() -> void:
 	_list.connect(&"join_requested", _on_join)
 	_list.connect(&"address_added", _on_address)
 	_list.connect(&"selection_changed", func(_address_key: String) -> void: _show_favourite())
+	for node in _list.find_children("*", "Label", true, false):
+		if (node as Label).text == EMPTY_BUSY:
+			_empty = node
 	# The accent fill marks the one button that joins; the rest of the panel stays quiet.
 	for node in _list.find_children("*", "Button", true, false):
 		var b := node as Button

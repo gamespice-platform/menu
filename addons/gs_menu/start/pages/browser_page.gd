@@ -45,7 +45,7 @@ var _generation: int = 0
 
 
 func _ready() -> void:
-	_column = STYLE.page_body(self, 1100.0)
+	_column = STYLE.page_body(self, 1360.0)
 	_build_live()
 	_build_filters()
 	_build_list()
@@ -223,8 +223,24 @@ func _build_list() -> void:
 		var b := node as Button
 		if b.text in ["Join", "Add", "Refresh"]:
 			_dress(b, b.text == "Join")
+		if b.text == "Refresh":
+			_join_search(b)
 	_status = STYLE.status_line()
 	_column.add_child(_status)
+
+
+## The list has no title here, so its search takes the title's place beside Refresh.
+func _join_search(refresh_button: Button) -> void:
+	var head := refresh_button.get_parent()
+	var fields := _list.find_children("*", "LineEdit", true, false)
+	if fields.is_empty() or not head is HBoxContainer or head.get_child_count() != 2:
+		return
+	var search := fields[0] as LineEdit
+	(head.get_child(0) as Control).visible = false
+	search.reparent(head, false)
+	head.move_child(search, 0)
+	search.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	refresh_button.size_flags_vertical = Control.SIZE_FILL
 
 
 ## GameSpice UI's list makes its own buttons; they take the look of this menu's.

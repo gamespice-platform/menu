@@ -28,3 +28,12 @@ A game ships `res://credits.json` or `res://game/credits.json`; a content addon 
 ```
 
 `category` is `weapons`, `avatars`, `sounds`, `maps` or `other`; only `name` is required. Workshop content is not listed here.
+
+## Native builds (`addons/gs_menu/launch/`)
+
+`gs_native_start.tscn` is a game's exported first scene; its data is `res://game/start.json` (keys in `gs_native_start.gd`).
+
+| Feature | Needs |
+|---|---|
+| Map picker | `maps`, or `maps_script` with `static func start_menu_maps()` returning ids. A console-driven server also needs `map_command`. |
+| Register server in TMC | GameSpice Server Query (`register/`) and GameSpice Server in the export; `id` is the app slug. |

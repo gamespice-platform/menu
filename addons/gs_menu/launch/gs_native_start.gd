@@ -9,6 +9,10 @@ extends Control
 ## and its data in `res://game/start.json`: `name`, `id`, `settings` (the game's settings namespace),
 ## `settings_dir` (only when it is not the default) and `bots` (the solo default; absent, no option).
 ## Hosting needs `server_scene` and `module` (as in `game.yml`); `max_players` is optional.
+## The map picker is `maps` (ids or `{id, name}`) or `maps_script`, a script with a static
+## `start_menu_maps()` returning ids. The choice reaches a solo game as `GSRegistry` `gs_solo`
+## `start_map`, a hosted one as `--map <id>` and, when given, the console's `map_command <id>`.
+## `id` is also the app the server is listed under on TMC.
 ##
 ## The editor keeps `run/main_scene` (only exports have the `template` feature). A web, headless or
 ## dedicated build, and any launch with user args (`-- --bots 4`, `-- --solo`), goes straight in.
@@ -23,6 +27,8 @@ const AUTH_CONFIG := "res://client/auth.json"
 
 ## The solo bot count the game is started with; negative leaves the game's own.
 static var _bots: int = -1
+## The solo map choice; the registry holds it for the game to read.
+static var _solo: SoloRequest = null
 
 var _menu: Control = null
 var _note: Label = null
@@ -30,6 +36,11 @@ var _data: Dictionary = {}
 var _auth: Node = null
 var _session: Node = null
 var _signing_in: bool = false
+
+
+## What the web shell's solo service answers, as far as a native build needs it.
+class SoloRequest extends RefCounted:
+	var start_map: String = ""
 
 
 func _ready() -> void:
@@ -61,7 +72,7 @@ static func context_from(data: Dictionary) -> Dictionary:
 		"game_id": str(data.get("id", "")),
 		"game_name": str(data.get("name", ProjectSettings.get_setting("application/config/name", "GameSpice"))),
 		"is_web": false,
-		"maps": [],
+		"maps": maps_from(data),
 		"play_options": options,
 	}
 	if data.has("settings"):
@@ -69,6 +80,25 @@ static func context_from(data: Dictionary) -> Dictionary:
 	if data.has("settings_dir"):
 		context["settings_directory"] = str(data["settings_dir"])
 	return context
+
+
+## The map picker's rows, "Default map" first; none when the game names no maps.
+static func maps_from(data: Dictionary) -> Array:
+	var listed: Array = (data.get("maps", []) as Array).duplicate()
+	var path := str(data.get("maps_script", ""))
+	if path != "" and ResourceLoader.exists(path):
+		var script := load(path) as GDScript
+		if script != null:
+			listed.append_array(Array(script.call(&"start_menu_maps")))
+	var rows: Array = []
+	for entry: Variant in listed:
+		if entry is Dictionary:
+			rows.append(entry)
+		elif str(entry) != "":
+			rows.append({"id": str(entry), "name": str(entry)})
+	if not rows.is_empty():
+		rows.push_front({"id": "", "name": "Default map"})
+	return rows
 
 
 func _open_menu() -> void:
@@ -175,10 +205,24 @@ func _on_solo(options: Dictionary) -> void:
 	_bots = int(extra.get("bot_quota", -1))
 	if _bots >= 0 and not get_tree().node_added.is_connected(_apply_bots):
 		get_tree().node_added.connect(_apply_bots)
+	_ask_solo_map(str(options.get("map", "")))
 	_enter_game()
 
 
-## Listing on TMC is the dedicated host's job (`./server`), so a native build's server is not listed.
+func _ask_solo_map(map: String) -> void:
+	var registry := CLASSES.find("GSRegistry")
+	if registry == null:
+		return
+	if _solo != null:
+		registry.call(&"unregister_instance", &"gs_solo", _solo)
+		_solo = null
+	if map == "":
+		return
+	_solo = SoloRequest.new()
+	_solo.start_map = map
+	registry.call(&"register", &"gs_solo", _solo)
+
+
 func _host(options: Dictionary, extra: Dictionary) -> void:
 	if str(_data.get("server_scene", "")) == "" or str(_data.get("module", "")) == "":
 		_say("Hosting is not set up for this game.")
@@ -189,6 +233,10 @@ func _host(options: Dictionary, extra: Dictionary) -> void:
 	settings["module"] = str(_data["module"])
 	settings["max_players"] = int(_data.get("max_players", 0))
 	settings["bots"] = int(extra.get("bot_quota", -1))
+	settings["map_command"] = str(_data.get("map_command", ""))
+	settings["app"] = str(_data.get("id", ""))
+	if _auth != null:
+		settings["site"] = str((_auth.get(&"config") as Resource).get(&"backbone_url"))
 	_open_session().host(settings)
 
 

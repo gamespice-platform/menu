@@ -87,7 +87,8 @@ func host(settings: Dictionary) -> void:
 	if web:
 		notes.append("Browsers join on port %d (ws, no TLS)." % int(settings.get("web_port", 6065)))
 	if settings.get("register_tmc", false):
-		notes.append("This server is not listed in TMC's browser; run ./server from gs-server-deploy for that.")
+		notes.append("It appears in TMC's server browser once the site has reached it (forward the game port, UDP)." \
+				if HOST.can_list() else "This build cannot list the server in TMC's browser.")
 	if not _over:
 		_status.text = " ".join(notes)
 

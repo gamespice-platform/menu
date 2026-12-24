@@ -9,6 +9,8 @@ extends Node
 const CLASSES := preload("gs_native_class.gd")
 
 const ARG := "--gs_host"
+## GameSpice Server Query's TMC listing client (`sv_register_tmc`), by path: that addon is optional.
+const REGISTER := "res://addons/gs_server_query/register/gs_tmc_register.gd"
 const BEAT_STALE_SEC := 30
 const DATA_DIR := "user://native_host"
 
@@ -22,6 +24,12 @@ var _since_check: float = 0.0
 static func config_argument(args: PackedStringArray) -> String:
 	var at := args.find(ARG)
 	return args[at + 1] if at >= 0 and at + 1 < args.size() else ""
+
+
+## Whether this build can list its server in TMC's browser.
+static func can_list() -> bool:
+	return ResourceLoader.exists(REGISTER) and CLASSES.find("GSQueryHost") != null \
+			and CLASSES.find("GSNodeRef") != null
 
 
 ## Starts the child for [param settings]. Returns `{pid, ready, beat}`, or `{}` when it did not start.
@@ -49,6 +57,9 @@ static func start(settings: Dictionary) -> Dictionary:
 	if OS.has_feature("editor"):
 		args.append_array(["--path", ProjectSettings.globalize_path("res://")])
 	args.append_array(["--", ARG, ProjectSettings.globalize_path(path)])
+	# A game that reads its first map from the command line has it before its server scene enters.
+	if str(settings.get("map", "")) != "":
+		args.append_array(["--map", str(settings["map"])])
 	var pid := OS.create_process(OS.get_executable_path(), args)
 	if pid <= 0:
 		var _removed := DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
@@ -119,6 +130,10 @@ func _boot(settings: Dictionary) -> void:
 	config.set(&"startup_config", "")
 	config.set(&"autoexec_config", "")
 	config.set(&"stdin_console_enabled", false)
+	var listed := bool(settings.get("register_tmc", false)) and can_list()
+	if listed:
+		# The site proves the server is here by reading a rule over A2S.
+		config.set(&"a2s_enabled", true)
 
 	var server: Node = server_script.new()
 	server.name = "Server"
@@ -126,6 +141,8 @@ func _boot(settings: Dictionary) -> void:
 	server.set(&"config_file", "")
 	server.set(&"auto_boot", false)
 	add_child(server)
+	if listed:
+		_add_query_host(str(settings.get("app", "")))
 	var booted: Object = await server.call(&"boot")
 	if not booted.get(&"ok"):
 		_die("The server did not start: %s" % _why(booted))
@@ -140,12 +157,41 @@ func _boot(settings: Dictionary) -> void:
 	if not loaded.get(&"ok"):
 		_die("The game did not load: %s" % _why(loaded))
 		return
+	var console := server.get(&"console") as Object
+	var map := str(settings.get("map", ""))
+	if map != "" and str(settings.get("map_command", "")) != "":
+		var _ran: Object = console.call(&"execute", "%s %s" % [str(settings["map_command"]), map])
+	if listed:
+		_list_on_tmc(server, console, str(settings.get("site", "")), map)
 	if int(settings.get("bots", -1)) >= 0:
-		var console := server.get(&"console") as Object
 		var cvar := console.call(&"find_cvar", "bot_quota") as Object
 		if cvar != null:
 			cvar.call(&"force_set", str(int(settings["bots"])))
 	_answer("ok")
+
+
+func _add_query_host(app: String) -> void:
+	var query: Node = CLASSES.find("GSQueryHost").new()
+	query.name = "QueryHost"
+	query.set(&"app_url", app)
+	query.set(&"server_ref", CLASSES.find("GSNodeRef").call(&"of_path", NodePath("../Server")))
+	add_child(query)
+
+
+## The listing goes when the child stops: the site drops a server whose heartbeat ends.
+func _list_on_tmc(server: Node, console: Object, site: String, map: String) -> void:
+	var cvar := console.call(&"find_cvar", "sv_register_tmc") as Object
+	if site == "":
+		var auth_config := CLASSES.find("GSAuthConfig")
+		site = str(auth_config.new().get(&"backbone_url")) if auth_config != null else ""
+	if cvar == null or site == "":
+		push_warning("This server cannot be listed in TMC's browser: no sv_register_tmc or no site.")
+		return
+	cvar.call(&"force_set", "1")
+	var register: Node = (load(REGISTER) as GDScript).call(&"attach", self, server, site)
+	# No game catalogue here: the game is this build's own.
+	register.set(&"needs_game", false)
+	register.set(&"map_name", map)
 
 
 func _why(result: Object) -> String:

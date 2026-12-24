@@ -36,6 +36,7 @@ func _run() -> void:
 		_test_workshop_rule()
 		_test_markdown()
 		await _test_menu()
+		await _test_back_and_focus()
 	print("\n%d passed, %d failed" % [_passed, _failed])
 	get_tree().quit(1 if _failed > 0 or _passed == 0 else 0)
 
@@ -101,6 +102,8 @@ func _test_markdown() -> void:
 	_check("[url=https://x.test/p]site[/url]" in text and not "docs/a.md" in text, "only web links are clickable")
 	_check("[code]a[lb]b][/code]" in text and "x = [lb]1]" in text, "brackets in code are not read as tags")
 	_check(text.count("[cell]") == 4 and not "---" in text and text.count("\u2022") == 2, "Markdown tables and lists are drawn")
+	var bare: String = (load(START + "gs_start_markdown.gd") as GDScript).call(&"bbcode", "See <https://x.test/q> <b>now</b>")
+	_check("https://x.test/q" in bare and not "<" in bare, "a bare address in angle brackets keeps its text")
 	_check(not "banner" in text and not "note" in text and text.ends_with("last"), "pictures and comments are left out and nothing after them is lost")
 
 
@@ -161,6 +164,43 @@ func _test_menu() -> void:
 
 
 ## Waits for the page's slide to end; false when it has not after 3 s.
+## Back leaves an open pack before the Workshop, and what is rebuilt under the player keeps its place.
+func _test_back_and_focus() -> void:
+	var holder := Control.new()
+	holder.size = Vector2(1152, 648)
+	add_child(holder)
+	var menu: Control = (load(START + "gs_start_menu.gd") as GDScript).new()
+	menu.call(&"setup", {"game_id": "demo", "game_name": "Demo", "api_base": "http://127.0.0.1:9", "is_web": false})
+	holder.add_child(menu)
+	await get_tree().process_frame
+	var home: Control = menu.call(&"_view", "")
+	var entries: Array = home.get(&"_entries")
+	var held := entries[entries.size() - 1] as Button
+	var held_name := held.name
+	held.grab_focus()
+	home.call(&"refresh")
+	var now := get_viewport().gui_get_focus_owner()
+	_check(now != null and now != held and now.name == held_name, "the home page keeps the focused entry when it is made again")
+	menu.call(&"open_page", "workshop")
+	var shop: Control = menu.call(&"_view", "workshop")
+	shop.call(&"_open_item", 5)
+	menu.call(&"go_back")
+	_check(menu.call(&"current_page") == "workshop" and (shop.get(&"_browse") as Control).visible, "Back from a pack returns to the list")
+	var cancel := InputEventAction.new()
+	cancel.action = &"ui_cancel"
+	cancel.pressed = true
+	get_viewport().push_input(cancel)
+	_check(menu.call(&"current_page") == "", "a cancel from any device then leaves the Workshop")
+	menu.call(&"open_page", "credits")
+	var other := Control.new()
+	menu.call(&"add_page", "credits", "Credits", other, 90)
+	_check(menu.call(&"current_page") == "credits" and other.is_visible_in_tree(), "replacing the open page shows the new one")
+	await get_tree().process_frame
+	holder.queue_free()
+	for frame in 6:
+		await get_tree().process_frame
+
+
 func _settled(view: Control) -> bool:
 	var deadline := Time.get_ticks_msec() + 3000
 	while Time.get_ticks_msec() < deadline:

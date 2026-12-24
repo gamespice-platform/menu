@@ -75,14 +75,13 @@ func _ready() -> void:
 func add_page(id: String, title: String, page: Control, order: int, subtitle: String = "") -> void:
 	if _pages.has(id):
 		_free_page(_pages[id].page as Control)
-		if _current == id:
-			_current = ""
-			_back.clear()
 	if &"menu" in page:
 		page.set(&"menu", self)
 	_pages[id] = {"title": title, "page": page, "order": order, "subtitle": subtitle}
 	if _built:
 		_home.call(&"refresh")
+		if _current == id:
+			_show(id, {}, false)
 
 
 func has_page(id: String) -> bool:
@@ -125,6 +124,10 @@ func current_page() -> String:
 func go_back() -> void:
 	if _current == "":
 		return
+	var open := _view(_current)
+	# A page inside a page, such as one Workshop pack, is left first.
+	if open.has_method(&"on_back") and bool(open.call(&"on_back")):
+		return
 	var to := ""
 	if not _back.is_empty():
 		to = _back[_back.size() - 1]
@@ -153,9 +156,19 @@ func is_web() -> bool:
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
+	_cancel(event)
+
+
+## A gamepad's cancel button; keys were seen above, before anything behind the menu.
+func _unhandled_input(event: InputEvent) -> void:
+	if not event is InputEventKey:
+		_cancel(event)
+
+
+func _cancel(event: InputEvent) -> void:
 	if is_visible_in_tree() and _current != "" and event.is_action_pressed(&"ui_cancel"):
+		get_viewport().set_input_as_handled()
 		go_back()
-		accept_event()
 
 
 func _notification(what: int) -> void:

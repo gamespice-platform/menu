@@ -3,6 +3,7 @@ extends Control
 ## here, asked for latency and game info directly where the platform can, and joined from here.
 
 const STYLE := preload("../gs_start_style.gd")
+const API := preload("../gs_start_api.gd")
 const ONLINE := preload("../gs_start_online.gd")
 const OVERLAY := preload("../gs_start_overlay.gd")
 const LIST := preload("res://addons/gs_ui/panels/gs_server_list.gd")
@@ -127,8 +128,8 @@ func _record(row: Dictionary) -> Dictionary:
 		"query_port": int(row.get("queryPort") if row.get("queryPort") != null else 0), "protocols": protocols,
 		"name": str(info.get("name", "")), "map": str(info.get("map") if info.get("map") != null else ""),
 		"mode": str(info.get("gameMode") if info.get("gameMode") != null else ""),
-		"online": bool(info.get("online", true)), "players": int(info.get("players", 0)),
-		"max": int(info.get("maxPlayers", 0)), "password": bool(info.get("password", false)),
+		"online": info.get("online") != false, "players": API.number_of(info, "players"),
+		"max": API.number_of(info, "maxPlayers"), "password": info.get("password") == true,
 		"ping": -1, "live": false,
 	}
 

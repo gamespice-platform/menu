@@ -325,6 +325,8 @@ func _buy_button(offer: Dictionary, price: String, wallet: Dictionary, open: boo
 		button.text = "Not enough to buy"
 		button.disabled = true
 	else:
+		if offer["owned"]:
+			button.text = "Buy again"
 		button.disabled = _busy
 		button.pressed.connect(_ask_buy.bind(offer, price))
 	return button

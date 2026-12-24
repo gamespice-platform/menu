@@ -104,6 +104,7 @@ static func inline(line: String) -> String:
 		text = text.substr(0, span.get_start()) + "\u0001%d\u0002" % (spans.size() - 1) + text.substr(span.get_end())
 		span = _pattern("`+([^`]+)`+").search(text)
 	text = _pattern("!\\[[^\\]]*\\]\\([^)]*\\)").sub(text, "", true)
+	text = _pattern("<(https?://[^\\s>]+)>").sub(text, "$1", true)
 	text = _pattern("</?[A-Za-z][^>]*>").sub(text, "", true)
 	# Links leave the text before brackets are escaped, and return as tags after.
 	var links: Array[PackedStringArray] = []

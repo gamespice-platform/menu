@@ -53,11 +53,15 @@ var _item_serial: int = 0
 var _loaded: bool = false
 var _auth: Object = null
 var _subscribed: Dictionary[int, bool] = {}
+## The pack whose page is open, 0 for the list.
+var _open_id: int = 0
+## The line under the open pack's page header.
+var _detail_status: Label = null
 var _pictures: Dictionary = {}
 
 
 func _ready() -> void:
-	var body := STYLE.page_body(self, 1080.0)
+	var body := STYLE.page_body(self, 1360.0)
 	_browse = VBoxContainer.new()
 	_browse.add_theme_constant_override(&"separation", 14)
 	body.add_child(_browse)
@@ -80,10 +84,12 @@ func on_shown(args: Dictionary) -> void:
 		_load()
 
 
-func _unhandled_key_input(event: InputEvent) -> void:
-	if is_visible_in_tree() and _detail.visible and event.is_action_pressed(&"ui_cancel"):
-		_close_item()
-		accept_event()
+## Back, on any device, leaves an open pack for the list before it leaves the Workshop.
+func on_back() -> bool:
+	if _detail == null or not _detail.visible:
+		return false
+	_close_item()
+	return true
 
 
 func _build_browse() -> void:
@@ -93,7 +99,7 @@ func _build_browse() -> void:
 
 	var banner := STYLE.card()
 	banner.add_theme_stylebox_override(&"panel", STYLE.kit().box(
-		Color(STYLE.palette().accent, 0.08), 12, Color(STYLE.palette().accent, 0.28), 1, Vector4(20, 10, 12, 10)))
+		Color(STYLE.palette().accent, 0.08), STYLE.PANEL_RADIUS, Color(STYLE.palette().accent, 0.28), 1, Vector4(20, 10, 12, 10)))
 	var line := HBoxContainer.new()
 	line.add_theme_constant_override(&"separation", 14)
 	STYLE.card_body(banner).add_child(line)
@@ -198,20 +204,30 @@ func _game_name() -> String:
 func _follow(auth: Object) -> void:
 	if auth == _auth:
 		return
+	if is_instance_valid(_auth):
+		for pair: Array in [[&"signed_in", _on_signed_in], [&"signed_out", _session_changed]]:
+			if _auth.has_signal(pair[0]) and _auth.is_connected(pair[0], pair[1]):
+				_auth.disconnect(pair[0], pair[1])
 	_auth = auth
 	_loaded = false
 	if auth == null:
 		return
 	if auth.has_signal(&"signed_in"):
-		auth.connect(&"signed_in", func(_identity: Variant) -> void: _session_changed())
+		auth.connect(&"signed_in", _on_signed_in)
 	if auth.has_signal(&"signed_out"):
 		auth.connect(&"signed_out", _session_changed)
 
 
+func _on_signed_in(_identity: Variant) -> void:
+	_session_changed()
+
+
+## An open pack stays open: signing in from its page is how a player subscribes to it.
 func _session_changed() -> void:
 	_subscribed.clear()
 	_offer_sign_in()
-	_close_item()
+	if _open_id > 0:
+		_open_item(_open_id)
 	_load()
 
 
@@ -228,6 +244,7 @@ func _refilter() -> void:
 func _turn(step: int) -> void:
 	_page = maxi(_page + step, 1)
 	_draw_grid()
+	_to_top()
 
 
 ## Reads every pack the site lists for this game, then keeps what the game can load.
@@ -358,8 +375,8 @@ func _draw_grid() -> void:
 	for item in items.slice((_page - 1) * PER_PAGE, _page * PER_PAGE):
 		_grid.add_child(_card(item))
 	if not items.is_empty():
-		# Two empty cards keep a short last row at the width of the rows above it.
-		for i in 2:
+		# Empty cards keep a short last row at the width of the rows above it: four fit across at most.
+		for i in 3:
 			var filler := Control.new()
 			filler.custom_minimum_size.x = CARD_WIDTH
 			filler.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -382,10 +399,11 @@ func _draw_grid() -> void:
 func _card(item: Dictionary) -> Control:
 	var id := API.number_of(item, "id")
 	var card := STYLE.card()
+	card.set_meta(&"pack", id)
 	card.custom_minimum_size.x = CARD_WIDTH
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var plain := STYLE.kit().box(Color(STYLE.palette().surface, 0.82), 12, STYLE.palette().line, 1, Vector4(12, 12, 12, 12))
-	var lit := STYLE.kit().box(Color(STYLE.palette().surface, 0.95), 12, Color(STYLE.palette().accent, 0.55), 1, Vector4(12, 12, 12, 12))
+	var plain := STYLE.kit().box(Color(STYLE.palette().surface, 0.82), STYLE.PANEL_RADIUS, STYLE.palette().line, 1, Vector4(12, 12, 12, 12))
+	var lit := STYLE.kit().box(Color(STYLE.palette().surface, 0.95), STYLE.PANEL_RADIUS, Color(STYLE.palette().accent, 0.55), 1, Vector4(12, 12, 12, 12))
 	card.add_theme_stylebox_override(&"panel", plain)
 	card.mouse_filter = Control.MOUSE_FILTER_PASS
 	card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -430,6 +448,7 @@ func _card(item: Dictionary) -> Control:
 	actions.add_theme_constant_override(&"separation", 10)
 	box.add_child(actions)
 	var details := STYLE.button("Details")
+	card.set_meta(&"details", details)
 	details.pressed.connect(_open_item.bind(id))
 	var subscribe := _subscribe_button(id)
 	for button: Button in [details, subscribe]:
@@ -472,7 +491,8 @@ func _toggle(id: int, button: Button) -> void:
 			button.disabled = false
 			button.text = "Try again"
 			button.tooltip_text = str(res["message"])
-		STYLE.set_status(_status, str(res["message"]), "error")
+		var line := _detail_status if _detail.visible and is_instance_valid(_detail_status) else _status
+		STYLE.set_status(line, str(res["message"]), "error")
 		return
 	if on:
 		_subscribed[id] = true
@@ -494,16 +514,13 @@ func _toggle(id: int, button: Button) -> void:
 func _open_item(id: int) -> void:
 	_item_serial += 1
 	var serial := _item_serial
+	_open_id = id
 	_clear_detail()
 	_browse.visible = false
 	_detail.visible = true
 	_to_top()
-	var back := STYLE.button("All packs")
-	back.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	back.pressed.connect(_close_item)
-	_detail.add_child(back)
-	back.grab_focus()
 	var status := STYLE.status_line()
+	_detail_status = status
 	_detail.add_child(status)
 	STYLE.set_status(status, "Loading...", "busy")
 	var res: Dictionary = await API.fetch(self, menu, "workshop/catalog", {"id": id})
@@ -522,11 +539,20 @@ func _open_item(id: int) -> void:
 	var games := _games_of(data)
 	if not RULE.supports(item, API.context_string(menu, "game_id"), RULE.accepts_of(menu), games if not games.is_empty() else _games):
 		STYLE.set_status(status, "")
-		_refuse(API.string_of(item, "name"), "This pack does not work in %s, so it cannot be used here. All packs lists the ones that do." % _game_name())
+		_refuse(API.string_of(item, "name"), "This pack does not work in %s, so it cannot be used here. Go back for the ones that do." % _game_name())
 		return
-	STYLE.set_status(status, "")
 	_read_subscribed(data)
-	DETAIL.fill(_detail, self, menu, item, API.rows_of(data, "credits"), _subscribe_button(id), _pictures)
+	_present(item, API.rows_of(data, "credits"))
+
+
+func _present(item: Dictionary, credits: Array[Dictionary]) -> void:
+	STYLE.set_status(_detail_status, "")
+	var subscribe := _subscribe_button(API.number_of(item, "id"))
+	DETAIL.fill(_detail, self, menu, item, credits, subscribe, _pictures)
+	# Not from a header button or an overlay the player went to while the pack loaded.
+	var held := get_viewport().gui_get_focus_owner() if is_visible_in_tree() else self
+	if held == null or (held != self and is_ancestor_of(held)):
+		subscribe.grab_focus()
 
 
 ## A pack this game cannot use, said in a card rather than a page with one red line on it.
@@ -541,7 +567,7 @@ func _refuse(title: String, why: String) -> void:
 func _to_top() -> void:
 	var scroll := get_node_or_null(^"Scroll") as ScrollContainer
 	if scroll != null:
-		scroll.scroll_vertical = 0
+		scroll.call(&"to_top")
 
 
 func _clear_detail() -> void:
@@ -554,6 +580,8 @@ func _close_item() -> void:
 	if not _detail.visible:
 		return
 	_item_serial += 1
+	var was := _open_id
+	_open_id = 0
 	_detail.visible = false
 	_browse.visible = true
 	_clear_detail()
@@ -561,3 +589,17 @@ func _close_item() -> void:
 	# Subscribing on the pack's page leaves its card out of date.
 	if _loaded and not _items.is_empty():
 		_draw_grid()
+	_return_to(was)
+
+
+## Puts the focus back on the card a pack was opened from, which scrolls it into view once laid out.
+func _return_to(id: int) -> void:
+	for frame in 5:
+		if not is_inside_tree():
+			return
+		await get_tree().process_frame
+	if not is_inside_tree() or _detail.visible or menu == null or menu.call(&"current_page") != "workshop":
+		return
+	for card in _grid.get_children():
+		if card.get_meta(&"pack", 0) == id:
+			(card.get_meta(&"details") as Button).grab_focus()

@@ -71,6 +71,9 @@ func _test_menu() -> void:
 	var native := load(LAUNCH + "gs_native_start.gd") as GDScript
 	var rows := [{"id": "held", "name": "Held"}, {"id": "fetched", "name": "Fetched", "solo_only": true}]
 	_check(native.call(&"solo_only", rows, "fetched"), "a map only solo can fetch is refused for hosting")
+	var pictured: Dictionary = native.call(&"context_from", {"background": "res://icon.svg"})
+	_check(pictured.get("background") is Texture2D, "a native game's picture reaches the menu")
+	_check(not (native.call(&"context_from", {}) as Dictionary).has("background"), "no picture, a plain menu")
 	_check(not native.call(&"solo_only", rows, "held") and not native.call(&"solo_only", rows, ""), "a held map can be hosted")
 	holder.queue_free()
 	await get_tree().process_frame

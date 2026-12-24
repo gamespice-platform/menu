@@ -14,11 +14,13 @@ extends Control
 ## for hosting. The choice reaches a solo game as `GSRegistry` `gs_solo`
 ## `start_map`, a hosted one as `--map <id>` and, when given, the console's `map_command <id>`.
 ## `id` is also the app the server is listed under on TMC.
+## The picture behind the menu is [constant BACKGROUND], or the path in `background`; without one the menu is plain.
 ##
 ## The editor keeps `run/main_scene` (only exports have the `template` feature). A web, headless or
 ## dedicated build, and any launch with user args (`-- --bots 4`, `-- --solo`), goes straight in.
 
 const DATA := "res://game/start.json"
+const BACKGROUND := "res://game/start_background.jpg"
 const MENU := "res://addons/gs_menu/start/gs_start_menu.gd"
 const STYLE := "res://addons/gs_menu/start/gs_start_style.gd"
 const SESSION := preload("gs_native_session.gd")
@@ -80,6 +82,9 @@ static func context_from(data: Dictionary) -> Dictionary:
 		context["settings_namespace"] = str(data["settings"])
 	if data.has("settings_dir"):
 		context["settings_directory"] = str(data["settings_dir"])
+	var picture := str(data.get("background", BACKGROUND))
+	if ResourceLoader.exists(picture):
+		context["background"] = load(picture) as Texture2D
 	return context
 
 

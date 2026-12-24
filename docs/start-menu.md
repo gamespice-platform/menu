@@ -36,4 +36,5 @@ A game ships `res://credits.json` or `res://game/credits.json`; a content addon 
 | Feature | Needs |
 |---|---|
 | Map picker | `maps`, or `maps_script` with `static func start_menu_maps()` returning ids or `{id, name, solo_only}`; a `solo_only` map is downloaded when picked and cannot be hosted. A console-driven server also needs `map_command`. |
+| Background picture | `res://game/start_background.jpg` (1920x1080, imported), or another path in `background`. |
 | Register server in TMC | GameSpice Server Query (`register/`) and GameSpice Server in the export; `id` is the app slug. |

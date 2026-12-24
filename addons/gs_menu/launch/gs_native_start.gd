@@ -26,6 +26,8 @@ const STYLE := "res://addons/gs_menu/start/gs_start_style.gd"
 const SESSION := preload("gs_native_session.gd")
 const HOST := preload("gs_native_host.gd")
 const CLASSES := preload("gs_native_class.gd")
+const COVER := preload("gs_native_cover.gd")
+const WINDOW_STORE := preload("../runtime/gs_menu_window_store.gd")
 const AUTH_CONFIG := "res://client/auth.json"
 
 ## The solo bot count the game is started with; negative leaves the game's own.
@@ -59,6 +61,7 @@ func _ready() -> void:
 		_enter_game.call_deferred()
 		return
 	_open_menu()
+	_restore_window()
 
 
 static func goes_straight_in(web: bool, dedicated: bool, display: String, user_args: PackedStringArray) -> bool:
@@ -124,6 +127,33 @@ func _open_menu() -> void:
 	_show_menu()
 	if _auth != null:
 		_resume_sign_in()
+
+
+## The saved window before any game has applied it: a player whose settings are older than the override file.
+func _restore_window() -> void:
+	var path := WINDOW_STORE.file_path()
+	if path == "" or FileAccess.file_exists(path) or not _data.has("settings"):
+		return
+	var document := "%s/%s.local.json" % [str(_data.get("settings_dir", "user://settings")), str(_data["settings"])]
+	if not FileAccess.file_exists(document):
+		return
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(document))
+	if not parsed is Dictionary or not (parsed as Dictionary).get("values") is Dictionary:
+		return
+	var values: Dictionary = (parsed as Dictionary)["values"]
+	var mode := str(values.get("window_mode", "windowed"))
+	var size := WINDOW_STORE.parse_size(str(values.get("window_size", "")))
+	WINDOW_STORE.save(mode, size, false)
+	if mode == "fullscreen":
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN)
+	elif mode == "borderless":
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+	elif size != Vector2i.ZERO:
+		var screen := DisplayServer.screen_get_usable_rect(DisplayServer.window_get_current_screen())
+		if screen.size.x > 0 and screen.size.y > 0:
+			size = size.min(screen.size)
+		DisplayServer.window_set_size(size)
+		DisplayServer.window_set_position(screen.position + (screen.size - size) / 2)
 
 
 func _show_menu() -> void:
@@ -217,6 +247,13 @@ func _on_solo(options: Dictionary) -> void:
 	if _bots >= 0 and not get_tree().node_added.is_connected(_apply_bots):
 		get_tree().node_added.connect(_apply_bots)
 	_ask_solo_map(str(options.get("map", "")))
+	var cover := COVER.new()
+	cover.setup(self, str(context_from(_data)["game_name"]))
+	get_tree().root.add_child(cover)
+	# Two frames, so it is on screen before the scene change blocks on the game's load. Not
+	# `frame_post_draw`, which a headless run never emits.
+	await get_tree().process_frame
+	await get_tree().process_frame
 	_enter_game()
 
 

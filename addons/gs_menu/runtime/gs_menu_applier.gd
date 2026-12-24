@@ -6,6 +6,7 @@ extends Node
 ## Duck-typed so GameSpice Menu depends on none of what it drives; `chat_window` is left to [method on], and `ui_theme`, `hud_scale`, `show_fps`, `net_stat*` to [GSMenu].
 
 const CHANNEL := "menu.apply"
+const WINDOW_STORE := preload("gs_menu_window_store.gd")
 
 ## Degrees of view per unit of mouse motion at a sensitivity of 1.
 ## The family's constant, so one sensitivity number means one turning speed in every game.
@@ -259,6 +260,7 @@ func _apply(key: StringName, value: Variant, why: StringName) -> void:
 			&"window_mode":
 				if manage_window:
 					_apply_window_mode(StringName(str(value)), why)
+					_store_window(why)
 			&"render_scale":
 				if manage_window and is_inside_tree():
 					get_viewport().scaling_3d_scale = clampf(float(value), 0.25, 2.0)
@@ -276,6 +278,7 @@ func _apply(key: StringName, value: Variant, why: StringName) -> void:
 			&"window_size":
 				if manage_window:
 					_apply_window_size(str(value), why)
+					_store_window(why)
 			_:
 				if bindings != null:
 					var _bound := bindings.apply_setting(key, value)
@@ -417,6 +420,14 @@ func _prune(list: Array[Object]) -> void:
 	for i in range(list.size() - 1, -1, -1):
 		if not is_instance_valid(list[i]):
 			list.remove_at(i)
+
+
+## The window mode and size for the next launch, read by the engine before the window exists.
+func _store_window(why: StringName) -> void:
+	if DisplayServer.get_name() == "headless" or GSPlatform.is_web() or not _has(&"window_mode"):
+		return
+	var size := parse_size(settings.get_string(&"window_size")) if _has(&"window_size") else Vector2i.ZERO
+	WINDOW_STORE.save(settings.get_string(&"window_mode"), size, why != &"applied")
 
 
 ## V-Sync, on a window that has one. A headless run (every suite) has no window, and the

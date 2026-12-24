@@ -98,6 +98,11 @@ func _test_menu() -> void:
 		play.set(&"_mode", mode)
 		var asked: Dictionary = play.call(&"options")
 		_check(asked["mode"] == mode and asked.has_all(["map", "bind_ip", "port", "web_clients", "web_port", "server_name", "password", "register_tmc", "extra"]), "%s carries every key" % mode)
+	if ResourceLoader.exists("res://addons/gs_game/runtime/gs_game_store_panel.gd"):
+		var store: Control = menu.call(&"_view", "store")
+		store.call(&"_show_store", {"owner": {"kind": "app", "appId": 5}})
+		store.call(&"_show_store", {"owner": {"kind": "server", "appId": 9}})
+		_check(int(store.get(&"_app_id")) == 5, "a server's store leaves the game tab on its own game")
 	var native := load(LAUNCH + "gs_native_start.gd") as GDScript
 	var rows := [{"id": "held", "name": "Held"}, {"id": "fetched", "name": "Fetched", "solo_only": true}]
 	_check(native.call(&"solo_only", rows, "fetched"), "a map only solo can fetch is refused for hosting")

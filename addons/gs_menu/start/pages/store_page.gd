@@ -186,8 +186,9 @@ func _clear_grid() -> void:
 func _show_store(data: Dictionary) -> void:
 	var owner_value: Variant = data.get("owner")
 	var owner_row: Dictionary = owner_value if owner_value is Dictionary else {}
-	_app_id = API.number_of(owner_row, "appId", _app_id)
+	# A server's store names that server's game, which need not be this one: the game tab keeps its own.
 	if API.string_of(owner_row, "kind") == "app":
+		_app_id = API.number_of(owner_row, "appId", _app_id)
 		_servers.clear()
 		for server in API.rows_of(data, "servers"):
 			if server.get("attached") == true:

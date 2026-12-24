@@ -64,7 +64,6 @@ func _row(row: Dictionary) -> Control:
 	if url.begins_with("https://") or url.begins_with("http://"):
 		var link := LinkButton.new()
 		link.text = url
-		link.clip_text = true
 		link.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		link.custom_minimum_size = Vector2(1, 0)
 		link.size_flags_horizontal = Control.SIZE_EXPAND_FILL

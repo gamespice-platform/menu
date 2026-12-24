@@ -98,6 +98,11 @@ func _test_menu() -> void:
 		play.set(&"_mode", mode)
 		var asked: Dictionary = play.call(&"options")
 		_check(asked["mode"] == mode and asked.has_all(["map", "bind_ip", "port", "web_clients", "web_port", "server_name", "password", "register_tmc", "extra"]), "%s carries every key" % mode)
+	var credits: Control = menu.call(&"_view", "credits")
+	var work: Control = credits.call(&"_row", {"name": "A", "author": "B", "licence": "CC0", "note": "", "url": "https://example.com/a"})
+	_check(work != null and work.find_children("*", "LinkButton", true, false).size() == 1, "a credit with a link gets its row")
+	if work != null:
+		work.free()
 	# GameSpice Game, which owns the store panel, is not in this project: a stand-in with no offers.
 	var panel := GDScript.new()
 	panel.source_code = "extends Control\nstatic func offers_from(_data: Dictionary) -> Array:\n\treturn []\n"

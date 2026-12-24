@@ -29,6 +29,7 @@ var _web_port_row: Control = null
 var _server_name: LineEdit = null
 var _password: LineEdit = null
 var _register: Button = null
+var _open_note: Label = null
 
 
 func _ready() -> void:
@@ -136,6 +137,11 @@ func _build_form() -> void:
 	net.add_child(STYLE.field("Password", _password))
 	_bind = STYLE.line_edit("0.0.0.0", "0.0.0.0")
 	net.add_child(STYLE.field("Bind IP address", _bind, "0.0.0.0 listens on every network this computer has."))
+	_open_note = STYLE.status_line()
+	net.add_child(_open_note)
+	_password.text_changed.connect(_check_open.unbind(1))
+	_bind.text_changed.connect(_check_open.unbind(1))
+	_check_open()
 	_port = STYLE.spin(float(context.get("default_port", DEFAULT_PORT)), 1, 65535)
 	net.add_child(STYLE.field("Game port (UDP)", _port))
 	_web = STYLE.toggle(true)
@@ -171,6 +177,13 @@ func _build_form() -> void:
 	_start.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_start.pressed.connect(_on_start)
 	_form.add_child(_start)
+
+
+## A warning, never a block: an open server on every network is a choice the host may make.
+func _check_open() -> void:
+	var open := _password.text == "" and _bind.text.strip_edges() in ["", "*", "0.0.0.0", "::"]
+	STYLE.set_status(_open_note, "No password: anyone who can reach this computer can join. Set one, or bind to one address." \
+			if open else "", "warn")
 
 
 func _control_for(spec: Dictionary) -> Control:

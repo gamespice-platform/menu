@@ -4,7 +4,7 @@ extends Control
 ## Scripts load by path at run time, so one that does not parse ends the run. Run by tools/start_menu_shot.sh.
 
 const START := "res://addons/gs_menu/start/gs_start_menu.gd"
-const PAGES: PackedStringArray = ["home", "quickplay", "play", "browser", "workshop", "store", "settings", "credits"]
+const PAGES: PackedStringArray = ["home", "quickplay", "play", "solo", "host", "browser", "workshop", "store", "settings", "credits"]
 const LIMIT := 100.0
 ## A background to try, if there is one: any game's start_background.jpg.
 const ART := "res://build/start_bg.jpg"
@@ -73,6 +73,7 @@ func _run() -> void:
 		context["auth"] = Account.new()
 	if _args.has("sample"):
 		context["credits"] = _credits()
+		context.merge(_match(), true)
 	menu.call(&"setup", context)
 	if shell:
 		# The shell sets the menu up again when a sign-in resumes.
@@ -82,6 +83,9 @@ func _run() -> void:
 		_state(menu, "home", "frame %d" % frame)
 		await get_tree().process_frame
 	for id in str(_args.get("pages", ",".join(PAGES))).split(","):
+		if id in ["solo", "host"]:
+			await _shoot_play(menu, id)
+			continue
 		menu.call(&"open_page", id)
 		await get_tree().create_timer(float(_args.get("wait", "0.8" if id in ["home", "credits", "play"] else "4"))).timeout
 		if _args.has("sample"):
@@ -115,7 +119,62 @@ func _save(id: String) -> void:
 	await RenderingServer.frame_post_draw
 	var image := get_viewport().get_texture().get_image()
 	var name_of := "%s_%s_%dx%d.png" % [_args.get("tag", "now"), id, image.get_width(), image.get_height()]
-	image.save_png(str(_args.get("out", "screenshots/start")).path_join(name_of))
+	var out := str(_args.get("out", "screenshots/start"))
+	var _made := DirAccess.make_dir_recursive_absolute(out)
+	image.save_png(out.path_join(name_of))
+
+
+## The play page with its choice made: a map picked half way down the list, then the list searched.
+func _shoot_play(menu: Control, id: String) -> void:
+	menu.call(&"open_page", "play", {"mode": id})
+	await get_tree().create_timer(0.8).timeout
+	_state(menu, "play", "settled")
+	await _save(id)
+	if not _args.has("sample"):
+		return
+	var picker := menu.call(&"_view", "play").get(&"_map") as Control
+	picker.call(&"_pick", "map_7")
+	await get_tree().create_timer(0.6).timeout
+	await _save(id + "_picked")
+	(picker.get(&"_search") as LineEdit).text = "old"
+	(picker.get(&"_search") as LineEdit).text_changed.emit("old")
+	await get_tree().create_timer(0.6).timeout
+	await _save(id + "_search")
+	# The other tab shares the search, so leave it as found.
+	(picker.get(&"_search") as LineEdit).text = ""
+	(picker.get(&"_search") as LineEdit).text_changed.emit("")
+
+
+## 240 maps in three modes, a few with a picture and most not downloaded, and one option of each type.
+func _match() -> Dictionary:
+	var maps: Array[Dictionary] = []
+	var places: PackedStringArray = ["Harbor", "Dust Yard", "Old Mill", "Quarry", "Rooftops", "Substation", "Long Valley Crossing By Night"]
+	for i in 240:
+		maps.append({"id": "map_%d" % i, "name": "%s %d" % [places[i % places.size()], i + 1], "group": ["Built in", "Bomb maps", "Community"][0 if i < 5 else 1 + i % 2],
+			"modes": ["tdm", "ffa"] if i % 3 else ["bomb"], "downloaded": i < 5, "size_bytes": 0 if i < 5 else 4_000_000 + i * 90_000})
+	return {"maps": maps, "map_picture": _picture, "default_mode": "tdm",
+		"modes": [{"id": "tdm", "name": "Team Deathmatch", "description": "Two teams, first to the kill limit."},
+			{"id": "ffa", "name": "Free for All", "description": "Everyone for themselves."}, {"id": "bomb", "name": "Bomb", "description": "Plant it or defuse it."}],
+		"play_options": [{"key": "bot_quota", "label": "Bots", "type": "int", "default": 9, "min": 0, "max": 63},
+			{"key": "bot_difficulty", "label": "Bot difficulty", "type": "choice", "default": "normal", "choices": [
+				{"value": "easy", "label": "Easy"}, {"value": "normal", "label": "Normal"}, {"value": "hard", "label": "Hard"}]},
+			{"key": "mp_timelimit", "label": "Time limit (minutes)", "type": "int", "default": 20, "min": 0, "max": 120, "description": "0 for no limit."},
+			{"key": "mp_fraglimit", "label": "Kill limit", "type": "int", "default": 75, "min": 0, "max": 500, "modes": ["tdm", "ffa"]},
+			{"key": "mp_friendlyfire", "label": "Friendly fire", "type": "bool", "default": false, "modes": ["tdm", "bomb"]}]}
+
+
+func _picture(row: Dictionary) -> Texture2D:
+	var at := str(row.get("id", "")).trim_prefix("map_").to_int()
+	if at % 4 == 3:
+		return null
+	var ramp := GradientTexture2D.new()
+	ramp.gradient = Gradient.new()
+	ramp.gradient.set_color(0, Color.from_hsv(fmod(at * 0.13, 1.0), 0.45, 0.75))
+	ramp.gradient.set_color(1, Color.from_hsv(fmod(at * 0.13 + 0.1, 1.0), 0.6, 0.2))
+	ramp.fill_to = Vector2(0.3, 1.0)
+	ramp.width = 480
+	ramp.height = 270
+	return ramp
 
 
 ## Made-up rows, to look at a page with something in it; nothing here reaches a server.

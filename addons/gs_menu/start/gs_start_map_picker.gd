@@ -11,10 +11,10 @@ const PICKER := preload("../ui/gs_menu_picker.gd")
 const MAPS := preload("../runtime/gs_menu_maps.gd")
 
 const GAP := 12.0
-const CARD_WIDTH := 196.0
+const CARD_WIDTH := 176.0
 const CARD_WIDTH_NARROW := 148.0
 const CAPTION := 50.0
-const MIN_HEIGHT := 300.0
+const MIN_HEIGHT := 190.0
 ## Pictures asked for at once; each may be a download.
 const FETCHES := 3
 ## More kinds than this become a drop-down instead of chips.
@@ -70,9 +70,8 @@ func _ready() -> void:
 	_filters.add_theme_constant_override(&"h_separation", 8)
 	_filters.add_theme_constant_override(&"v_separation", 8)
 	add_child(_filters)
-	_scroll = ScrollContainer.new()
-	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_scroll.follow_focus = true
+	_scroll = STYLE.SCROLL.new()
+	_scroll.name = "Maps"
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_scroll.custom_minimum_size.y = MIN_HEIGHT
 	add_child(_scroll)
@@ -337,6 +336,9 @@ func _pick(id: String) -> void:
 
 
 func _reveal() -> void:
+	# The scroll holds its top until the page has a layout.
+	while is_inside_tree() and is_visible_in_tree() and not _scroll.follow_focus:
+		await get_tree().process_frame
 	for at in _shown.size():
 		if _rows[_shown[at]]["id"] == _selected:
 			_scroll.scroll_vertical = int(maxf(0.0, floorf(float(at) / _columns) * _cell.y - _cell.y * 0.5))
@@ -361,10 +363,11 @@ class Card:
 		clip_contents = true
 		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		toggle_mode = true
-		add_theme_stylebox_override(&"normal", kit.box(Color(p.surface, 0.9), 8, p.line, 1))
-		add_theme_stylebox_override(&"hover", kit.box(Color(p.accent, 0.12), 8, Color(p.accent, 0.6), 2))
+		add_theme_stylebox_override(&"normal", kit.box(Color(p.surface, 0.9), STYLE.RADIUS, p.line, 1))
+		add_theme_stylebox_override(&"hover", kit.box(Color(p.card_hover, 0.95), STYLE.RADIUS, Color(p.accent, 0.6), 2))
 		for state: StringName in [&"pressed", &"hover_pressed"]:
-			add_theme_stylebox_override(state, kit.box(Color(p.accent, 0.24), 8, p.accent, 3))
+			add_theme_stylebox_override(state, kit.box(Color(p.surface, 0.9).blend(Color(p.accent, 0.24)), STYLE.RADIUS, p.accent, 3))
+		add_theme_stylebox_override(&"focus", kit.focus_ring(0.8))
 		var column := VBoxContainer.new()
 		column.add_theme_constant_override(&"separation", 0)
 		add_child(column)

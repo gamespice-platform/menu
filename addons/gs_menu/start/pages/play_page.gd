@@ -7,27 +7,23 @@ extends Control
 
 const STYLE := preload("../gs_start_style.gd")
 const MAP_PICKER := preload("../gs_start_map_picker.gd")
-## Narrower than this, the options go under the maps.
-const TWO_COLUMNS := 860.0
-const OPTIONS_WIDTH := 400.0
+const SPLIT := preload("../gs_start_split.gd")
+## Under this height the two choices are one line each.
+const SHORT_PAGE := 620.0
 const DEFAULT_PORT := 6070
 const DEFAULT_WEB_PORT := 6065
 
 var menu: Control = null
 
 var _mode: String = ""
-var _body: VBoxContainer = null
 var _choice: HFlowContainer = null
-var _form: BoxContainer = null
+var _form: SPLIT = null
 var _network: Control = null
 var _status: Label = null
 var _start: Button = null
 var _solo_card: Button = null
 var _host_card: Button = null
 
-var _view: Control = null
-var _side: VBoxContainer = null
-var _maps_card: PanelContainer = null
 var _game_card: PanelContainer = null
 var _footer: Control = null
 var _game_rows: VBoxContainer = null
@@ -71,16 +67,8 @@ func _ready() -> void:
 	if _is_web():
 		_host_card.disabled = true
 		page.add_child(STYLE.text("Self-hosting needs the native app: a browser cannot accept connections. Play Solo works here.", true))
-	_view = Control.new()
-	_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	page.add_child(_view)
-	_body = STYLE.page_body(_view, 0.0)
-	_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	(_body.get_parent() as Control).size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_form = BoxContainer.new()
-	_form.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_form.add_theme_constant_override(&"separation", 16)
-	_body.add_child(_form)
+	_form = SPLIT.new()
+	page.add_child(_form)
 	_build_form()
 	_footer = _build_footer()
 	page.add_child(_footer)
@@ -90,15 +78,11 @@ func _ready() -> void:
 	_summarise()
 
 
-## Maps beside the options when there is room, above them when there is not.
 func _fit() -> void:
-	if _form == null:
-		return
-	var wide := size.x >= TWO_COLUMNS
-	_form.vertical = not wide or not _maps_card.visible
-	_side.custom_minimum_size.x = clampf(size.x * 0.34, 300.0, OPTIONS_WIDTH) if wide and _maps_card.visible else 0.0
-	_side.size_flags_horizontal = Control.SIZE_FILL if wide and _maps_card.visible else Control.SIZE_EXPAND_FILL
-	_maps_card.custom_minimum_size.y = 0.0 if wide else clampf(size.y * 0.7, 340.0, 620.0)
+	var short := size.y < SHORT_PAGE and _mode != ""
+	for card: Button in [_solo_card, _host_card]:
+		card.custom_minimum_size.y = STYLE.CONTROL_HEIGHT if short else 68.0
+		(card.get_child(0).get_child(1) as Control).visible = not short
 
 
 ## The menu's context changed: a map list that arrived after the page was built.
@@ -179,12 +163,12 @@ func _mode_card(title: String, body: String, mode: String, group: ButtonGroup) -
 	b.custom_minimum_size = Vector2(260, 68)
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	b.add_theme_stylebox_override(&"normal", kit.box(Color(p.surface, 0.82), 12, p.line, 1))
-	var lit := kit.box(Color(p.accent, 0.18), 12, p.accent, 2)
+	b.add_theme_stylebox_override(&"normal", kit.box(Color(p.surface, 0.82), STYLE.PANEL_RADIUS, p.line, 1))
+	var lit := kit.box(Color(p.surface, 0.9).blend(Color(p.accent, 0.22)), STYLE.PANEL_RADIUS, p.accent, 2)
 	for state: StringName in [&"pressed", &"hover_pressed"]:
 		b.add_theme_stylebox_override(state, lit)
-	b.add_theme_stylebox_override(&"hover", kit.box(Color(p.accent, 0.10), 12, Color(p.accent, 0.5), 1))
-	b.add_theme_stylebox_override(&"disabled", kit.box(Color(p.surface, 0.4), 12, p.line, 1))
+	b.add_theme_stylebox_override(&"hover", kit.box(Color(p.card_hover, 0.95), STYLE.PANEL_RADIUS, Color(p.accent, 0.5), 1))
+	b.add_theme_stylebox_override(&"disabled", kit.box(Color(p.surface, 0.4), STYLE.PANEL_RADIUS, p.line, 1))
 	var lines := VBoxContainer.new()
 	lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	lines.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -203,16 +187,9 @@ func _mode_card(title: String, body: String, mode: String, group: ButtonGroup) -
 
 func _build_form() -> void:
 	var context := _context()
-	_maps_card = STYLE.card()
-	_maps_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_maps_card.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_map = MAP_PICKER.new()
 	_map.picked.connect(func(_id: String) -> void: _summarise())
-	STYLE.card_body(_maps_card).add_child(_map)
-	_form.add_child(_maps_card)
-	_side = VBoxContainer.new()
-	_side.add_theme_constant_override(&"separation", 14)
-	_form.add_child(_side)
+	STYLE.card_body(_form.main).add_child(_map)
 	_build_game(context)
 
 	var network := STYLE.card("Server")
@@ -239,7 +216,7 @@ func _build_form() -> void:
 	_web.toggled.connect(func(on: bool) -> void: _web_port_row.visible = on)
 	_register = STYLE.toggle(false)
 	net.add_child(STYLE.field("Register server in TMC", _register, "Lists it in the server browser under your public IP address."))
-	_side.add_child(network)
+	_form.side.add_child(network)
 	_fill_maps()
 
 
@@ -248,7 +225,7 @@ func _build_game(context: Dictionary) -> void:
 	_game_rows = VBoxContainer.new()
 	_game_rows.add_theme_constant_override(&"separation", 12)
 	STYLE.card_body(_game_card).add_child(_game_rows)
-	_side.add_child(_game_card)
+	_form.side.add_child(_game_card)
 	_fill_game(context)
 
 
@@ -300,7 +277,7 @@ func _reload(key: String) -> void:
 func _build_footer() -> Control:
 	var bar := PanelContainer.new()
 	var p := STYLE.palette()
-	bar.add_theme_stylebox_override(&"panel", STYLE.kit().box(Color(p.surface, 0.92), 12, p.line, 1, Vector4(12, 10, 12, 10)))
+	bar.add_theme_stylebox_override(&"panel", STYLE.kit().box(Color(p.surface, 0.92), STYLE.PANEL_RADIUS, p.line, 1, Vector4(12, 10, 12, 10)))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override(&"separation", 14)
 	bar.add_child(row)
@@ -349,9 +326,8 @@ func _fill_maps() -> void:
 	var maps: Array = context.get("maps", [])
 	_map.picture_fn = context.get("map_picture", Callable())
 	_map.set_rows(maps)
-	_maps_card.visible = not maps.is_empty()
+	_form.use_main = not maps.is_empty()
 	_mode_picked()
-	_fit()
 
 
 func _chosen_mode() -> String:
@@ -390,7 +366,7 @@ func _summarise() -> void:
 	var row := _map.row_of(_map.selected())
 	_summary.text = str(row.get("name", "Default map"))
 	_summary_picture.texture = _map.picture_of(row)
-	_summary_picture.visible = _maps_card.visible
+	_summary_picture.visible = _form.use_main
 	var words := PackedStringArray()
 	if _game_mode != null:
 		words.append(_game_mode.get_item_text(_game_mode.selected))
@@ -400,7 +376,7 @@ func _summarise() -> void:
 		words.append("Downloads when you start")
 	_summary_detail.text = "  |  ".join(words)
 	_summary_detail.visible = _summary_detail.text != "" and _status.text == ""
-	_summary.visible = _maps_card.visible or _game_mode != null
+	_summary.visible = _form.use_main or _game_mode != null
 	_clear.visible = _map.selected() != "" and not _busy
 
 
@@ -460,7 +436,9 @@ func _read(control: Control) -> Variant:
 		return STYLE.option_value(control as OptionButton)
 	if control is SpinBox:
 		var s := control as SpinBox
-		s.apply()
+		# Typed but not entered yet. A value set from code reaches the text a frame later, so apply would undo it.
+		if s.get_line_edit().has_focus():
+			s.apply()
 		return int(s.value) if bool(s.get_meta(&"int", false)) else s.value
 	if control is Button:
 		return (control as Button).button_pressed
@@ -478,6 +456,7 @@ func _set_mode(mode: String) -> void:
 	_network.visible = _mode == "host"
 	_start.text = "Start server" if _mode == "host" else "Start"
 	_offer_options()
+	_fit()
 
 
 func _on_start() -> void:

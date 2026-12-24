@@ -5,7 +5,7 @@ extends Control
 const STYLE := preload("../gs_start_style.gd")
 const ONLINE := preload("../gs_start_online.gd")
 const MAP_PICKER := preload("../gs_start_map_picker.gd")
-const PICKER_HEIGHT := 380.0
+const SPLIT := preload("../gs_start_split.gd")
 
 ## Seconds the scan stays up at least, so a fast answer still reads as a search.
 const MIN_SCAN := 1.1
@@ -29,7 +29,10 @@ var _quiet: Button = null
 var _official: Button = null
 var _rotation: Button = null
 var _play: Button = null
-var _criteria: PanelContainer = null
+var _criteria: VBoxContainer = null
+var _split: SPLIT = null
+var _summary: Label = null
+var _result: Control = null
 var _scan: PanelContainer = null
 var _radar: Radar = null
 var _scan_text: Label = null
@@ -42,16 +45,13 @@ var _generation: int = 0
 
 
 func _ready() -> void:
-	var column := STYLE.page_body(self)
-	_build_criteria(column)
+	_build_criteria()
+	_result = Control.new()
+	add_child(_result)
+	_result.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var column := STYLE.page_body(_result)
 	_build_scan(column)
 	_build_none(column)
-	_play = STYLE.button("Play", true)
-	_play.custom_minimum_size = Vector2(240, STYLE.CONTROL_HEIGHT * 1.5)
-	_play.add_theme_font_size_override(&"font_size", STYLE.SIZE_TITLE)
-	_play.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_play.pressed.connect(_search)
-	column.add_child(_play)
 	_show_state(_criteria)
 
 
@@ -68,20 +68,29 @@ func _context() -> Dictionary:
 	return menu.get(&"context")
 
 
-func _build_criteria(column: VBoxContainer) -> void:
-	_criteria = STYLE.card("What to look for")
-	column.add_child(_criteria)
-	var body := STYLE.card_body(_criteria)
-	_mode = STYLE.option([])
-	_mode.item_selected.connect(func(_at: int) -> void: _map.set_mode(str(STYLE.option_value(_mode))))
-	_mode_field = STYLE.field("Game mode", _mode)
-	body.add_child(_mode_field)
+func _build_criteria() -> void:
+	_criteria = VBoxContainer.new()
+	_criteria.add_theme_constant_override(&"separation", 12)
+	add_child(_criteria)
+	_criteria.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_split = SPLIT.new()
+	_criteria.add_child(_split)
 	_map = MAP_PICKER.new()
 	_map.none_name = "Any map"
 	_map.none_detail = "Whatever is running"
-	_map.custom_minimum_size.y = PICKER_HEIGHT
-	body.add_child(_map)
+	_map.picked.connect(func(_id: String) -> void: _summarise())
+	STYLE.card_body(_split.main).add_child(_map)
+	var card := STYLE.card("What to look for")
+	_split.side.add_child(card)
+	var body := STYLE.card_body(card)
+	_mode = STYLE.option([])
+	_mode.item_selected.connect(func(_at: int) -> void:
+		_map.set_mode(str(STYLE.option_value(_mode)))
+		_summarise())
+	_mode_field = STYLE.field("Game mode", _mode)
+	body.add_child(_mode_field)
 	_region = STYLE.option(REGIONS, "")
+	_region.item_selected.connect(func(_at: int) -> void: _summarise())
 	body.add_child(STYLE.field("Region", _region))
 	_min_players = STYLE.spin(0, 0, 100000)
 	body.add_child(STYLE.field("Fewest players", _min_players, "0 also takes empty servers."))
@@ -91,6 +100,37 @@ func _build_criteria(column: VBoxContainer) -> void:
 	body.add_child(STYLE.field("Official servers only", _official))
 	_rotation = STYLE.toggle(false)
 	body.add_child(STYLE.field("Include rotating servers", _rotation, "Servers of other games that run this one in their rotation."))
+	_criteria.add_child(_build_footer())
+
+
+## Outside the scroll, so Play is in view at every window size.
+func _build_footer() -> Control:
+	var p := STYLE.palette()
+	var bar := PanelContainer.new()
+	bar.add_theme_stylebox_override(&"panel", STYLE.kit().box(Color(p.surface, 0.92), STYLE.PANEL_RADIUS, p.line, 1, Vector4(16, 10, 12, 10)))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override(&"separation", 14)
+	bar.add_child(row)
+	_summary = STYLE.text("")
+	_summary.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_summary.clip_text = true
+	_summary.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_summary.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_summary.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(_summary)
+	_play = STYLE.button("Play", true)
+	_play.custom_minimum_size = Vector2(200, 48)
+	_play.pressed.connect(_search)
+	row.add_child(_play)
+	return bar
+
+
+func _summarise() -> void:
+	var words := PackedStringArray([str(_map.row_of(_map.selected()).get("name", "Any map"))])
+	if _mode_field.visible:
+		words.append(_mode.get_item_text(maxi(0, _mode.selected)))
+	words.append(_region.get_item_text(_region.selected))
+	_summary.text = "  |  ".join(words)
 
 
 func _build_scan(column: VBoxContainer) -> void:
@@ -152,15 +192,16 @@ func _fill_maps() -> void:
 			_mode.select(_mode.item_count - 1)
 	_mode_field.visible = modes.size() > 1
 	var maps: Array = context.get("maps", [])
-	_map.visible = not maps.is_empty()
+	_split.use_main = not maps.is_empty()
 	_map.picture_fn = context.get("map_picture", Callable())
 	_map.set_rows(maps)
 	_map.set_mode(str(STYLE.option_value(_mode)))
+	_summarise()
 
 
 func _show_state(card: Control) -> void:
 	_criteria.visible = card == _criteria
-	_play.visible = card == _criteria
+	_result.visible = card != _criteria
 	_scan.visible = card == _scan
 	_none.visible = card == _none
 	_radar.set_process(card == _scan)

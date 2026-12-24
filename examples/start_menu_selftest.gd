@@ -34,6 +34,7 @@ func _run() -> void:
 	if all_loaded:
 		await _test_first_layout()
 		await _test_menu()
+		await _test_match()
 	print("\n%d passed, %d failed" % [_passed, _failed])
 	get_tree().quit(1 if _failed > 0 or _passed == 0 else 0)
 
@@ -119,6 +120,68 @@ func _test_menu() -> void:
 	_check(pictured.get("background") is Texture2D, "a native game's picture reaches the menu")
 	_check(not (native.call(&"context_from", {}) as Dictionary).has("background"), "no picture, a plain menu")
 	_check(not native.call(&"solo_only", rows, "held") and not native.call(&"solo_only", rows, ""), "a held map can be hosted")
+	holder.queue_free()
+	await get_tree().process_frame
+
+
+## The map list, the modes and the options of the play pages, and that their buttons are in view in a small window.
+func _test_match() -> void:
+	var holder := Control.new()
+	add_child(holder)
+	var menu: Control = (load(START + "gs_start_menu.gd") as GDScript).new()
+	holder.add_child(menu)
+	holder.size = Vector2(1152, 648)
+	menu.size = holder.size
+	var maps: Array[Dictionary] = []
+	for i in 240:
+		maps.append({"id": "map_%d" % i, "name": "Map %d" % i, "group": "A" if i % 2 else "B", "modes": ["bomb"] if i < 40 else ["tdm"], "downloaded": i % 5 == 0})
+	menu.call(&"setup", {"game_id": "demo", "game_name": "Demo", "api_base": "http://127.0.0.1:9", "is_web": false, "maps": maps.slice(0, 10),
+		"modes": [{"id": "tdm", "name": "Teams"}, {"id": "bomb", "name": "Bomb"}], "default_mode": "tdm",
+		"play_options": [{"key": "bot_quota", "label": "Bots", "type": "int", "default": 3, "min": 0, "max": 9},
+			{"key": "mp_roundtime", "label": "Round", "type": "int", "default": 5, "min": 1, "max": 9, "modes": ["bomb"]},
+			{"key": "sv_only", "label": "Host only", "type": "bool", "default": true, "only": "host"}]})
+	await get_tree().process_frame
+	menu.call(&"open_page", "play", {"mode": "solo"})
+	var play: Control = menu.call(&"_view", "play")
+	_check(await _settled(play), "the play page opens with a mode chosen")
+	menu.call(&"update_context", {"maps": maps})
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var picker := play.get(&"_map") as Control
+	_check(int(picker.call(&"shown_count")) == 200, "maps of another mode are not listed (%d)" % int(picker.call(&"shown_count")))
+	_check((picker.get(&"_cards") as Dictionary).size() < 60, "only the cards in view exist (%d)" % (picker.get(&"_cards") as Dictionary).size())
+	var asked: Dictionary = play.call(&"options")
+	_check((asked["extra"] as Dictionary).keys() == ["bot_quota"], "an option of another mode or of a server is not sent: %s" % [asked["extra"]])
+	_check((asked["changed"] as Array).is_empty() and asked["game_mode"] == "tdm", "nothing is marked changed at the defaults")
+	((play.get(&"_options") as Dictionary)["bot_quota"] as Range).value = 7
+	picker.call(&"select", "map_200")
+	asked = play.call(&"options")
+	_check(asked["map"] == "map_200" and asked["changed"] == ["bot_quota"] and int(asked["extra"]["bot_quota"]) == 7, "the map and a moved option are sent")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check((picker.get(&"_scroll") as ScrollContainer).scroll_vertical > 0, "a map chosen from elsewhere is scrolled into view")
+	play.call(&"on_shown", {"mode": "host", "game_mode": "bomb"})
+	asked = play.call(&"options")
+	_check((asked["extra"] as Dictionary).keys() == ["bot_quota", "mp_roundtime", "sv_only"], "hosting a bomb match sends its options")
+	_check(asked["map"] == "", "a map the new mode cannot play is let go")
+	var search := picker.get(&"_search") as LineEdit
+	search.text = "map 12"
+	search.text_changed.emit(search.text)
+	_check(int(picker.call(&"shown_count")) == 1, "the search narrows the list (%d)" % int(picker.call(&"shown_count")))
+	for extent: Vector2 in [Vector2(1152, 648), Vector2(1920, 1080), Vector2(480, 854)]:
+		holder.size = extent
+		menu.size = extent
+		for page: String in ["play", "quickplay"]:
+			menu.call(&"open_page", page)
+			var view: Control = menu.call(&"_view", page)
+			await _settled(view)
+			await get_tree().process_frame
+			var button := view.get(&"_start" if page == "play" else &"_play") as Control
+			var at := button.get_global_rect()
+			_check(button.is_visible_in_tree() and Rect2(Vector2.ZERO, extent).encloses(at), "the %s button is in view at %dx%d: %s" % [page, int(extent.x), int(extent.y), at])
+	var choice := load(LAUNCH + "gs_native_choice.gd") as GDScript
+	var both: Array = choice.call(&"merge_rows", [{"id": "one", "name": "One"}], [{"id": "one", "name": "Again"}, {"id": "two", "name": "Two"}])
+	_check(both.size() == 3 and both[0]["id"] == "" and both[1]["name"] == "One", "a published map a game already holds is listed once, under the default")
 	holder.queue_free()
 	await get_tree().process_frame
 

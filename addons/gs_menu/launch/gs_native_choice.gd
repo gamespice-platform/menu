@@ -45,7 +45,7 @@ static func apply(console: Object, values: Dictionary) -> void:
 	for key: String in values:
 		var cvar := console.call(&"find_cvar", key) as Object
 		if cvar == null:
-			GSLog.warn("menu.start", "the server has no such option", {"cvar": key})
+			GSLog.info("menu.start", "an option is not a console setting; the game reads it itself", {"key": key})
 			continue
 		var value: Variant = values[key]
 		cvar.call(&"force_set", ("1" if value else "0") if value is bool else _text(value))

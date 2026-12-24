@@ -1,9 +1,10 @@
 extends Control
 ## Play Solo or Self-Host: choose one first; solo shows no network options. Starting emits the
 ## start menu's solo_requested; this page runs nothing itself.
-## Optional context keys: default_port, default_web_port, modes ([{id, name, detail}], the default first),
+## Optional context keys: default_port, default_web_port, max_players, modes (the default first; one is shown as a fixed line),
 ## map_picture (row -> Texture2D, may await), option_changed ((key, value), for an option with `reloads`). on_shown args: mode ("solo"|"host"), map, game_mode.
 ## A play option may add `modes` (the game modes it means something in) and `only` ("solo" or "host").
+## A mode is {id, name, detail} and may add `only`, `set` ({option key: value} sent with it) and `needs_map` (it has no default map).
 
 const STYLE := preload("../gs_start_style.gd")
 const MAP_PICKER := preload("../gs_start_map_picker.gd")
@@ -12,6 +13,7 @@ const SPLIT := preload("../gs_start_split.gd")
 const SHORT_PAGE := 620.0
 const DEFAULT_PORT := 6070
 const DEFAULT_WEB_PORT := 6065
+const DEFAULT_MAX_PLAYERS := 32
 
 var menu: Control = null
 
@@ -37,6 +39,11 @@ var _busy := false
 
 var _map: MAP_PICKER = null
 var _game_mode: OptionButton = null
+var _mode_rows: VBoxContainer = null
+## The modes on offer now, and what they were built from.
+var _modes: Array = []
+var _modes_shape := 0
+var _max_players: SpinBox = null
 var _mode_text: Label = null
 var _specs: Dictionary[String, Dictionary] = {}
 var _fields: Dictionary[String, Control] = {}
@@ -88,9 +95,11 @@ func _fit() -> void:
 ## The menu's context changed: a map list that arrived after the page was built.
 func on_context() -> void:
 	var context := _context()
-	var shape := hash([context.get("modes", []), context.get("play_options", [])])
-	if shape != _shape:
+	if hash(context.get("play_options", [])) != _shape:
 		_fill_game(context)
+	if context.has("max_players") and _max_players.get_meta(&"offered", 0) != int(context["max_players"]):
+		_max_players.set_meta(&"offered", int(context["max_players"]))
+		_max_players.value = float(context["max_players"])
 	_fill_maps()
 
 
@@ -123,6 +132,11 @@ func options() -> Dictionary:
 			extra[key] = _read(_options[key])
 			if _moved(extra[key], _specs[key].get("default")):
 				changed.append(key)
+	var forced: Dictionary = _mode_entry().get("set", {})
+	for key: String in forced:
+		extra[key] = forced[key]
+		if not changed.has(key):
+			changed.append(key)
 	return {
 		"mode": "host" if host else "solo",
 		"map": _map.selected(),
@@ -133,6 +147,7 @@ func options() -> Dictionary:
 		"web_port": int(_web_port.value) if host and _web.button_pressed else 0,
 		"server_name": _server_name.text.strip_edges() if host else "",
 		"password": _password.text if host else "",
+		"max_players": int(_max_players.value) if host else 0,
 		"register_tmc": host and _register.button_pressed,
 		"extra": extra,
 		"changed": changed,
@@ -199,6 +214,10 @@ func _build_form() -> void:
 	net.add_child(STYLE.field("Server name", _server_name))
 	_password = STYLE.line_edit("Leave empty for no password", "", true)
 	net.add_child(STYLE.field("Password", _password))
+	_max_players = STYLE.spin(float(context.get("max_players", DEFAULT_MAX_PLAYERS)), 0, 100)
+	_max_players.allow_greater = true
+	_max_players.set_meta(&"offered", int(context.get("max_players", DEFAULT_MAX_PLAYERS)))
+	net.add_child(STYLE.field("Max players", _max_players, "0 for no limit."))
 	_bind = STYLE.line_edit("0.0.0.0", "0.0.0.0")
 	net.add_child(STYLE.field("Bind IP address", _bind, "0.0.0.0 listens on every network this computer has."))
 	_open_note = STYLE.status_line()
@@ -224,14 +243,47 @@ func _build_game(context: Dictionary) -> void:
 	_game_card = STYLE.card("Match")
 	_game_rows = VBoxContainer.new()
 	_game_rows.add_theme_constant_override(&"separation", 12)
+	_mode_rows = VBoxContainer.new()
+	_mode_rows.add_theme_constant_override(&"separation", 4)
+	STYLE.card_body(_game_card).add_child(_mode_rows)
 	STYLE.card_body(_game_card).add_child(_game_rows)
 	_form.side.add_child(_game_card)
 	_fill_game(context)
 
 
-## The mode and option fields; built again when another game is chosen, keeping what both have.
+## The modes of the solo or the hosted match. One mode is a line of text: there is nothing to choose.
+func _fill_modes() -> void:
+	var modes := (_context().get("modes", []) as Array).filter(func(entry: Dictionary) -> bool:
+		return str(entry.get("only", _mode)) in ["", _mode])
+	if hash(modes) == _modes_shape and _mode_text != null:
+		return
+	var kept := _chosen_mode()
+	_modes_shape = hash(modes)
+	_modes = modes
+	for child in _mode_rows.get_children():
+		_mode_rows.remove_child(child)
+		child.queue_free()
+	_game_mode = null
+	_mode_rows.visible = not modes.is_empty()
+	if modes.size() > 1:
+		if not modes.any(func(entry: Dictionary) -> bool: return str(entry.get("id", "")) == kept):
+			kept = str(_context().get("default_mode", (modes[0] as Dictionary).get("id", "")))
+		_game_mode = STYLE.option(modes, kept)
+		_game_mode.item_selected.connect(func(_at: int) -> void: _mode_picked())
+		_mode_rows.add_child(STYLE.field("Game mode", _game_mode))
+	elif modes.size() == 1:
+		var fixed := STYLE.text(str((modes[0] as Dictionary).get("name", "")))
+		fixed.name = "FixedMode"
+		fixed.custom_minimum_size.y = STYLE.CONTROL_HEIGHT
+		fixed.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_mode_rows.add_child(STYLE.field("Game mode", fixed))
+	_mode_text = STYLE.text("", true)
+	_mode_rows.add_child(_mode_text)
+
+
+## The option fields; built again when another game is chosen, keeping what both have.
 func _fill_game(context: Dictionary) -> void:
-	_shape = hash([context.get("modes", []), context.get("play_options", [])])
+	_shape = hash(context.get("play_options", []))
 	var kept := {}
 	for key: String in _options:
 		if bool(_specs[key].get("reloads", false)):
@@ -242,16 +294,7 @@ func _fill_game(context: Dictionary) -> void:
 	_specs.clear()
 	_options.clear()
 	_fields.clear()
-	_game_mode = null
-	_mode_text = null
 	var rows := _game_rows
-	var modes: Array = context.get("modes", [])
-	if modes.size() > 1:
-		_game_mode = STYLE.option(modes, context.get("default_mode", (modes[0] as Dictionary).get("id", "")))
-		_game_mode.item_selected.connect(func(_at: int) -> void: _mode_picked())
-		rows.add_child(STYLE.field("Game mode", _game_mode))
-		_mode_text = STYLE.text("", true)
-		rows.add_child(_mode_text)
 	for spec: Variant in context.get("play_options", []):
 		if not spec is Dictionary or str((spec as Dictionary).get("key", "")) == "":
 			continue
@@ -325,22 +368,32 @@ func _fill_maps() -> void:
 	var context := _context()
 	var maps: Array = context.get("maps", [])
 	_map.picture_fn = context.get("map_picture", Callable())
-	_map.set_rows(maps)
+	_map.set_rows(maps, context.get("modes", []))
+	_map.set_note(str(context.get("maps_note", "")))
 	_form.use_main = not maps.is_empty()
+	_fill_modes()
 	_mode_picked()
 
 
 func _chosen_mode() -> String:
-	return "" if _game_mode == null else str(STYLE.option_value(_game_mode))
+	if _game_mode != null:
+		return str(STYLE.option_value(_game_mode))
+	return str((_modes[0] as Dictionary).get("id", "")) if _modes.size() == 1 else ""
+
+
+func _mode_entry() -> Dictionary:
+	var id := _chosen_mode()
+	for entry: Dictionary in _modes:
+		if str(entry.get("id", "")) == id:
+			return entry
+	return {}
 
 
 func _mode_picked() -> void:
-	var id := _chosen_mode()
-	for entry: Dictionary in _context().get("modes", []) if _mode_text != null else []:
-		if str(entry.get("id", "")) == id:
-			_mode_text.text = str(entry.get("detail", ""))
-			_mode_text.visible = _mode_text.text != ""
-	_map.set_mode(id)
+	var entry := _mode_entry()
+	_mode_text.text = str(entry.get("detail", ""))
+	_mode_text.visible = _mode_text.text != ""
+	_map.set_mode(_chosen_mode(), bool(entry.get("needs_map", false)))
 	_offer_options()
 	_summarise()
 
@@ -353,7 +406,7 @@ func _offered(spec: Dictionary) -> bool:
 
 
 func _offer_options() -> void:
-	var any := _game_mode != null
+	var any := not _modes.is_empty()
 	for key: String in _fields:
 		_fields[key].visible = _offered(_specs[key])
 		any = any or _fields[key].visible
@@ -364,20 +417,21 @@ func _summarise() -> void:
 	if _summary == null:
 		return
 	var row := _map.row_of(_map.selected())
-	_summary.text = str(row.get("name", "Default map"))
+	var needs_map := bool(_mode_entry().get("needs_map", false))
+	_summary.text = "Pick a map" if needs_map and _map.selected() == "" else str(row.get("name", "Default map"))
 	_summary_picture.texture = _map.picture_of(row)
 	_summary_picture.visible = _form.use_main
 	var words := PackedStringArray()
-	if _game_mode != null:
-		words.append(_game_mode.get_item_text(_game_mode.selected))
+	if not _modes.is_empty():
+		words.append(str(_mode_entry().get("name", "")))
 	if str(row.get("detail", "")) != "" and _map.selected() != "":
 		words.append(str(row["detail"]))
 	if not bool(row.get("downloaded", true)):
 		words.append("Downloads when you start")
 	_summary_detail.text = "  |  ".join(words)
 	_summary_detail.visible = _summary_detail.text != "" and _status.text == ""
-	_summary.visible = _form.use_main or _game_mode != null
-	_clear.visible = _map.selected() != "" and not _busy
+	_summary.visible = _form.use_main or not _modes.is_empty()
+	_clear.visible = _map.selected() != "" and not _busy and not needs_map
 
 
 ## What the launcher is doing with the request: a line under the map, and how far a download is (0..1, below 0 unknown).
@@ -401,7 +455,7 @@ func set_busy(on: bool) -> void:
 	if _start == null:
 		return
 	_start.disabled = on
-	_clear.visible = not on and _map.selected() != ""
+	_clear.visible = not on and _map.selected() != "" and not bool(_mode_entry().get("needs_map", false))
 	if not on:
 		_progress.visible = false
 
@@ -455,14 +509,19 @@ func _set_mode(mode: String) -> void:
 	_footer.visible = _mode != ""
 	_network.visible = _mode == "host"
 	_start.text = "Start server" if _mode == "host" else "Start"
-	_offer_options()
+	_fill_modes()
+	_mode_picked()
 	_fit()
 
 
 func _on_start() -> void:
+	if _map.selected() == "" and bool(_mode_entry().get("needs_map", false)):
+		STYLE.set_status(_status, "Pick a map for %s." % _mode_entry().get("name", "this mode"), "error")
+		return
 	if _mode == "host":
 		_port.apply()
 		_web_port.apply()
+		_max_players.apply()
 		var ip := _bind.text.strip_edges()
 		if not (ip.is_valid_ip_address() or ip == "*"):
 			STYLE.set_status(_status, "Bind IP address: enter an address such as 0.0.0.0.", "error")

@@ -8,10 +8,11 @@ extends Control
 ## [/codeblock]
 ## and its data in `res://game/start.json`: `name`, `id`, `settings` (the game's settings namespace),
 ## `settings_dir` (only when it is not the default) and `bots` (the solo default; absent, no option).
-## Hosting needs `server_scene` and `module` (as in `game.yml`); `max_players` is optional.
+## Hosting needs `server_scene` and `module` (as in `game.yml`); `max_players` is the page's first value (0: no limit).
 ## The map picker is `maps` (ids or `{id, name, detail, group, modes, image}`), `maps_script`, a script with a static
 ## `start_menu_maps()` returning the same, and every map the game's packs and collections publish; a row with
-## `solo_only` is refused for hosting. `modes` are the game modes (`{id, name, detail}`, the default first) and
+## `solo_only` is refused for hosting. `modes` are the game modes (`{id, name, detail}`, the default first;
+## `set`, `only`, `needs_map` and `quick_play` as docs/start-menu.md says; a map with that `map_kind` hosts it alone) and
 ## `options` the match options, keyed by cvar name (docs/start-menu.md). The choice reaches the match as
 ## [code]gs_native_choice.gd[/code] says; the map also as `GSRegistry` `gs_solo` `start_map`, and for a hosted match
 ## as `--map <id>` and, when given, the console's `map_command <id>`.
@@ -85,6 +86,8 @@ static func context_from(data: Dictionary) -> Dictionary:
 		"modes": data.get("modes", []) if CHOICE.supported() else [],
 		"play_options": CHOICE.options_from(data),
 	}
+	if data.has("max_players"):
+		context["max_players"] = int(data["max_players"])
 	if data.has("settings"):
 		context["settings_namespace"] = str(data["settings"])
 	if data.has("settings_dir"):
@@ -183,7 +186,8 @@ func _rows() -> Array:
 func _update_maps() -> void:
 	if _menu == null or _content == null:
 		return
-	_menu.call(&"update_context", {"maps": _rows(), "map_picture": Callable(_content, &"picture")})
+	_menu.call(&"update_context", {"maps": _rows(), "map_picture": Callable(_content, &"picture"),
+		"maps_note": str(_content.call(&"note")) if _content.has_method(&"note") else ""})
 
 
 func _on_progress(fraction: float, text: String) -> void:
@@ -367,7 +371,6 @@ func _host(options: Dictionary, extra: Dictionary) -> void:
 	var _had := settings.erase("extra")
 	settings["server_scene"] = str(_data["server_scene"])
 	settings["module"] = str(_data["module"])
-	settings["max_players"] = int(_data.get("max_players", 0))
 	settings["values"] = extra
 	var map := str(settings.get("map", ""))
 	settings["pack_map"] = _rows().any(func(row: Dictionary) -> bool:

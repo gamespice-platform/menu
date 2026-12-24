@@ -186,15 +186,19 @@ func _fill_maps() -> void:
 	_mode.add_item("Any game mode")
 	_mode.set_item_metadata(0, "")
 	for entry: Dictionary in modes:
+		# Servers do not report this mode, so asking for it would find none; its maps get a filter instead.
+		if not bool(entry.get("quick_play", true)):
+			continue
 		_mode.add_item(str(entry.get("name", entry.get("id", ""))))
 		_mode.set_item_metadata(_mode.item_count - 1, str(entry.get("id", "")))
 		if str(entry.get("id", "")) == chosen:
 			_mode.select(_mode.item_count - 1)
-	_mode_field.visible = modes.size() > 1
+	_mode_field.visible = _mode.item_count > 2
 	var maps: Array = context.get("maps", [])
 	_split.use_main = not maps.is_empty()
 	_map.picture_fn = context.get("map_picture", Callable())
-	_map.set_rows(maps)
+	_map.set_rows(maps, modes, not _mode_field.visible)
+	_map.set_note(str(context.get("maps_note", "")))
 	_map.set_mode(str(STYLE.option_value(_mode)))
 	_summarise()
 

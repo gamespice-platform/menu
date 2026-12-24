@@ -120,7 +120,7 @@ func _boot(settings: Dictionary) -> void:
 	config.set(&"enet_port", port)
 	config.set(&"bind_address", str(settings.get("bind_ip", "*")))
 	config.set(&"tickrate", int(ProjectSettings.get_setting("physics/common/physics_ticks_per_second", 60)))
-	if int(settings.get("max_players", 0)) > 0:
+	if settings.has("max_players"):
 		config.set(&"max_players", int(settings["max_players"]))
 	config.set(&"password", str(settings.get("password", "")))
 	config.set(&"rcon_password", "")

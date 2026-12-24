@@ -30,6 +30,8 @@ var _rows: Array[Dictionary] = []
 var _shown: Array[int] = []
 var _selected := ""
 var _mode := ""
+## The mode has no default map: one of its maps is always chosen.
+var _needs_map := false
 var _group := ""
 var _search: LineEdit = null
 var _filters: HFlowContainer = null
@@ -37,6 +39,8 @@ var _count: Label = null
 var _scroll: ScrollContainer = null
 var _canvas: Control = null
 var _empty: Label = null
+var _note: Label = null
+var _note_text := ""
 var _cards: Dictionary[int, Card] = {}
 var _spare: Array[Card] = []
 var _columns := 1
@@ -78,6 +82,10 @@ func _ready() -> void:
 	_canvas = Control.new()
 	_canvas.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_scroll.add_child(_canvas)
+	_note = STYLE.text("", true)
+	_note.name = "Note"
+	add_child(_note)
+	set_note(_note_text)
 	_empty = STYLE.text("No map matches. Clear the search or pick another filter.", true)
 	_empty.visible = false
 	add_child(_empty)
@@ -87,13 +95,22 @@ func _ready() -> void:
 	_refilter(false)
 
 
-## Replaces the list; the selection and the filters stay when they still exist.
-func set_rows(rows: Array) -> void:
+## Replaces the list; the selection and the filters stay when they still exist. A row whose `map_kind` is the id of
+## one of [param modes] hosts that mode alone; [param kinds] makes those modes filter chips as well.
+func set_rows(rows: Array, modes: Array = [], kinds: bool = false) -> void:
+	var names := {}
+	for mode: Dictionary in modes:
+		names[str(mode.get("id", ""))] = str(mode.get("name", mode.get("id", "")))
 	_rows.clear()
 	for entry: Variant in rows:
 		if entry is Dictionary:
 			var row: Dictionary = (entry as Dictionary).duplicate()
 			row["id"] = str(row.get("id", ""))
+			var kind := str(row.get("map_kind", ""))
+			if not row.has("modes") and names.has(kind):
+				row["modes"] = [kind]
+			if kinds and str(row.get("group", "")) == "" and _one_mode(row) != "":
+				row["group"] = str(names.get(_one_mode(row), ""))
 			_rows.append(row)
 		elif str(entry) != "":
 			_rows.append({"id": str(entry), "name": str(entry)})
@@ -110,13 +127,27 @@ func set_rows(rows: Array) -> void:
 		_refilter(false)
 
 
-## Hides maps that cannot host [param mode] ("" shows all). A selection it hides goes back to the default.
-func set_mode(mode: String) -> void:
+## Hides maps that cannot host [param mode] ("" shows all). A selection it hides goes back to the default, or with
+## [param needs_map] to the mode's first map, one already here before one to download.
+func set_mode(mode: String, needs_map: bool = false) -> void:
 	_mode = mode
+	_needs_map = needs_map
 	if _selected != "" and not _hosts(row_of(_selected)):
 		_pick("")
+	if _needs_map and _selected == "":
+		var first := _first_map()
+		if first != "":
+			_pick(first)
 	if is_node_ready():
 		_refilter(false)
+
+
+## A line under the maps, such as why some are missing; "" hides it.
+func set_note(text: String) -> void:
+	_note_text = text
+	if _note != null:
+		_note.text = text
+		_note.visible = text != ""
 
 
 func select(id: String) -> void:
@@ -157,6 +188,22 @@ func picture_of(row: Dictionary) -> Texture2D:
 			return MAPS.generated_banner(id)
 		_pictures[id] = found
 	return _pictures[id]
+
+
+static func _one_mode(row: Dictionary) -> String:
+	var modes: Variant = row.get("modes", [])
+	return str((modes as Array)[0]) if modes is Array and (modes as Array).size() == 1 else ""
+
+
+func _first_map() -> String:
+	var found := ""
+	for row in _rows:
+		if row["id"] != "" and _hosts(row):
+			if bool(row.get("downloaded", true)):
+				return str(row["id"])
+			if found == "":
+				found = str(row["id"])
+	return found
 
 
 func _hosts(row: Dictionary) -> bool:
@@ -215,7 +262,7 @@ func _refilter(to_top: bool) -> void:
 	for i in _rows.size():
 		var row := _rows[i]
 		if row["id"] == "":
-			if words.is_empty() and _group == "":
+			if words.is_empty() and _group == "" and not _needs_map:
 				_shown.append(i)
 			continue
 		if not _hosts(row):

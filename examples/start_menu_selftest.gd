@@ -179,11 +179,51 @@ func _test_match() -> void:
 			var button := view.get(&"_start" if page == "play" else &"_play") as Control
 			var at := button.get_global_rect()
 			_check(button.is_visible_in_tree() and Rect2(Vector2.ZERO, extent).encloses(at), "the %s button is in view at %dx%d: %s" % [page, int(extent.x), int(extent.y), at])
+	await _test_modes(menu, play)
 	var choice := load(LAUNCH + "gs_native_choice.gd") as GDScript
 	var both: Array = choice.call(&"merge_rows", [{"id": "one", "name": "One"}], [{"id": "one", "name": "Again"}, {"id": "two", "name": "Two"}])
 	_check(both.size() == 3 and both[0]["id"] == "" and both[1]["name"] == "One", "a published map a game already holds is listed once, under the default")
 	holder.queue_free()
 	await get_tree().process_frame
+
+
+## A single mode, a mode for hosting only that sets an option, and modes that only their own maps can host.
+func _test_modes(menu: Control, play: Control) -> void:
+	var picker := play.get(&"_map") as Control
+	menu.call(&"open_page", "play", {"mode": "solo"})
+	menu.call(&"update_context", {"modes": [{"id": "only", "name": "The Mode"}], "play_options": [], "max_players": 24, "maps": [{"id": "a", "name": "A"}]})
+	var asked: Dictionary = play.call(&"options")
+	var line := play.find_child("FixedMode", true, false) as Label
+	_check(line != null and line.text == "The Mode" and line.is_visible_in_tree() and asked["game_mode"] == "only", "a game with one mode shows it as a fixed line")
+	menu.call(&"update_context", {"modes": [{"id": "sand", "name": "Sandbox"}, {"id": "arena", "name": "Arena", "only": "host", "set": {"arena_on": true}}]})
+	_check(play.get(&"_game_mode") == null, "a mode for hosting only is not offered solo")
+	play.call(&"on_shown", {"mode": "host", "game_mode": "arena"})
+	asked = play.call(&"options")
+	_check(asked["extra"] == {"arena_on": true} and asked["changed"] == ["arena_on"] and asked["max_players"] == 24, "a mode sends the option it sets, and a host its player limit: %s" % [asked])
+	var search := picker.get(&"_search") as LineEdit
+	search.text = ""
+	search.text_changed.emit("")
+	menu.call(&"update_context", {"modes": [{"id": "far", "name": "Far", "needs_map": true, "quick_play": false}, {"id": "near", "name": "Near", "needs_map": true, "quick_play": false}], "maps": []})
+	play.call(&"on_shown", {"mode": "solo", "game_mode": "far"})
+	var sent: Array = []
+	var note := func(options: Dictionary) -> void: sent.append(options)
+	menu.connect(&"solo_requested", note)
+	play.call(&"_on_start")
+	_check(sent.is_empty() and (play.get(&"_status") as Label).text.contains("Pick a map"), "a mode without a map does not start")
+	menu.disconnect(&"solo_requested", note)
+	menu.call(&"update_context", {"maps": [{"id": "", "name": "Default map"}, {"id": "f1", "name": "F1", "map_kind": "far", "downloaded": false}, {"id": "n1", "name": "N1", "map_kind": "near"}, {"id": "f2", "name": "F2", "map_kind": "far"}]})
+	_check(play.call(&"options")["map"] == "f2" and int(picker.call(&"shown_count")) == 2, "its own maps are listed and one that is here is chosen")
+	play.call(&"on_shown", {"mode": "solo", "game_mode": "near"})
+	_check(play.call(&"options")["map"] == "n1", "the other mode picks its own map")
+	menu.call(&"update_context", {"maps_note": "Could not load"})
+	var said := picker.get(&"_note") as Label
+	_check(said.visible and said.text == "Could not load", "the picker says why maps are missing")
+	menu.call(&"update_context", {"maps_note": ""})
+	_check(not said.visible, "and nothing when none are")
+	menu.call(&"open_page", "quickplay")
+	var quick: Control = menu.call(&"_view", "quickplay")
+	quick.call(&"_fill_maps")
+	_check(not (quick.get(&"_mode_field") as Control).visible and ((quick.get(&"_map") as Control).get(&"_filters") as Control).visible, "quick play filters by modes servers do not report")
 
 
 ## Waits for the page's slide to end; false when it has not after 3 s.

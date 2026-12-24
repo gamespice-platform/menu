@@ -50,7 +50,7 @@ A game ships `res://credits.json` or `res://game/credits.json`; a content addon 
 | Map picker | `maps`, or `maps_script` with `static func start_menu_maps()` returning ids or `{id, name, solo_only}`; a `solo_only` map is downloaded when picked and cannot be hosted. A console-driven server also needs `map_command`. |
 | Game modes and other options | `modes` and `options`, below; GameSpice Game's `gs_game_start_options.gd` in the build. Without it only the bot count is shown. |
 | Maps from map packs | GameSpice Game's `gs_game_start_content.gd` lists what the game's packs and `collections` publish; a picked map is downloaded before the match starts. The context's `maps_note` is a line under the maps, such as that the list could not be loaded. |
-| Map pictures | `res://game/map_previews/<id>.webp` for a map in the game; `previews/<id>.webp` (or `.jpg`, `.png`) in a map pack, read without downloading the pack. A map without one gets a drawn banner. |
+| Map pictures | `res://game/map_previews/<id>.webp` (or `.jpg`) in the game, for its own maps and for pack maps; else `previews/<id>.webp` (or `.jpg`, `.png`) in the map pack, read without downloading the pack. A pack map's thumbnail is a 320x180 `.jpg` with a committed `.jpg.import` holding `importer="keep"`, so a build carries the 13 KB file and not an imported copy eight times that. A map without one gets a drawn banner. |
 | Background picture | `res://game/start_background.jpg` (1920x1080, imported), or another path in `background`. |
 | Register server in TMC | GameSpice Server Query (`register/`) and GameSpice Server in the export; `id` is the app slug. |
 

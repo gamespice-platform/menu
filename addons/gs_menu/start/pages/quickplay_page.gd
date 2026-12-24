@@ -4,6 +4,8 @@ extends Control
 
 const STYLE := preload("../gs_start_style.gd")
 const ONLINE := preload("../gs_start_online.gd")
+const MAP_PICKER := preload("../gs_start_map_picker.gd")
+const PICKER_HEIGHT := 380.0
 
 ## Seconds the scan stays up at least, so a fast answer still reads as a search.
 const MIN_SCAN := 1.1
@@ -18,9 +20,10 @@ const REGIONS: Array[Dictionary] = [
 
 var menu: Control = null
 
-var _map: OptionButton = null
+var _map: MAP_PICKER = null
 var _region: OptionButton = null
-var _mode: LineEdit = null
+var _mode: OptionButton = null
+var _mode_field: Control = null
 var _min_players: SpinBox = null
 var _quiet: Button = null
 var _official: Button = null
@@ -69,10 +72,15 @@ func _build_criteria(column: VBoxContainer) -> void:
 	_criteria = STYLE.card("What to look for")
 	column.add_child(_criteria)
 	var body := STYLE.card_body(_criteria)
-	_map = STYLE.option([{"value": "", "label": "Any map"}])
-	body.add_child(STYLE.field("Map", _map))
-	_mode = STYLE.line_edit("Any game mode")
-	body.add_child(STYLE.field("Game mode", _mode))
+	_mode = STYLE.option([])
+	_mode.item_selected.connect(func(_at: int) -> void: _map.set_mode(str(STYLE.option_value(_mode))))
+	_mode_field = STYLE.field("Game mode", _mode)
+	body.add_child(_mode_field)
+	_map = MAP_PICKER.new()
+	_map.none_name = "Any map"
+	_map.none_detail = "Whatever is running"
+	_map.custom_minimum_size.y = PICKER_HEIGHT
+	body.add_child(_map)
 	_region = STYLE.option(REGIONS, "")
 	body.add_child(STYLE.field("Region", _region))
 	_min_players = STYLE.spin(0, 0, 100000)
@@ -125,21 +133,29 @@ func _build_none(column: VBoxContainer) -> void:
 	body.add_child(again)
 
 
+## The menu's context changed: a map list that arrived after the page was built.
+func on_context() -> void:
+	_fill_maps()
+
+
 func _fill_maps() -> void:
-	var chosen := str(STYLE.option_value(_map))
-	_map.clear()
-	_map.add_item("Any map")
-	_map.set_item_metadata(0, "")
-	var maps: Array = _context().get("maps", [])
-	for entry: Variant in maps:
-		if not entry is Dictionary:
-			continue
-		var d: Dictionary = entry
-		var id := str(d.get("id", ""))
-		_map.add_item(str(d.get("name", id)))
-		_map.set_item_metadata(_map.item_count - 1, id)
-		if id == chosen:
-			_map.select(_map.item_count - 1)
+	var context := _context()
+	var chosen := str(STYLE.option_value(_mode))
+	var modes: Array = context.get("modes", [])
+	_mode.clear()
+	_mode.add_item("Any game mode")
+	_mode.set_item_metadata(0, "")
+	for entry: Dictionary in modes:
+		_mode.add_item(str(entry.get("name", entry.get("id", ""))))
+		_mode.set_item_metadata(_mode.item_count - 1, str(entry.get("id", "")))
+		if str(entry.get("id", "")) == chosen:
+			_mode.select(_mode.item_count - 1)
+	_mode_field.visible = modes.size() > 1
+	var maps: Array = context.get("maps", [])
+	_map.visible = not maps.is_empty()
+	_map.picture_fn = context.get("map_picture", Callable())
+	_map.set_rows(maps)
+	_map.set_mode(str(STYLE.option_value(_mode)))
 
 
 func _show_state(card: Control) -> void:
@@ -159,9 +175,9 @@ func _request_body() -> Dictionary:
 		"preferEmpty": _quiet.button_pressed,
 		"minPlayers": int(_min_players.value),
 	}
-	var map := str(STYLE.option_value(_map))
+	var map := _map.selected()
 	var region := str(STYLE.option_value(_region))
-	var mode := _mode.text.strip_edges()
+	var mode := str(STYLE.option_value(_mode))
 	if map != "":
 		body["map"] = map
 	if region != "":

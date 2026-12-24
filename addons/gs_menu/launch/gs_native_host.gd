@@ -7,6 +7,7 @@ extends Node
 ## The child answers in `ready` ("ok" or why not) and quits once `beat` stops being written.
 
 const CLASSES := preload("gs_native_class.gd")
+const CHOICE := preload("gs_native_choice.gd")
 
 const ARG := "--gs_host"
 ## GameSpice Server Query's TMC listing client (`sv_register_tmc`), by path: that addon is optional.
@@ -148,6 +149,9 @@ func _boot(settings: Dictionary) -> void:
 		_die("The server did not start: %s" % _why(booted))
 		return
 
+	var map := str(settings.get("map", ""))
+	if map != "" and not await _mount(map, bool(settings.get("pack_map", false))):
+		return
 	var scene := load(str(settings.get("server_scene", ""))) as PackedScene
 	if scene == null:
 		_die("This build has no server scene.")
@@ -158,16 +162,31 @@ func _boot(settings: Dictionary) -> void:
 		_die("The game did not load: %s" % _why(loaded))
 		return
 	var console := server.get(&"console") as Object
-	var map := str(settings.get("map", ""))
+	# Before the map command: a map may be laid out from these.
+	CHOICE.apply(console, settings.get("values", {}))
 	if map != "" and str(settings.get("map_command", "")) != "":
 		var _ran: Object = console.call(&"execute", "%s %s" % [str(settings["map_command"]), map])
 	if listed:
 		_list_on_tmc(server, console, str(settings.get("site", "")), map)
-	if int(settings.get("bots", -1)) >= 0:
-		var cvar := console.call(&"find_cvar", "bot_quota") as Object
-		if cvar != null:
-			cvar.call(&"force_set", str(int(settings["bots"])))
 	_answer("ok")
+
+
+## Gives the game a content client to fetch maps with, and mounts the pack that holds [param map] when [param in_pack]
+## (the menu downloaded it already), so the server scene finds it.
+func _mount(map: String, in_pack: bool) -> bool:
+	if not ResourceLoader.exists(CHOICE.CONTENT):
+		return true
+	await get_tree().process_frame  # The tree's root takes no children while the first scene enters.
+	var content := (load(CHOICE.CONTENT) as GDScript).call(&"install", get_tree()) as Node
+	if content == null:
+		return true
+	if not in_pack:
+		return true
+	await content.call(&"wait_listed")
+	var got: Object = await content.call(&"prepare", map)
+	if not got.get(&"ok"):
+		_die("The map could not be loaded: %s" % _why(got))
+	return got.get(&"ok")
 
 
 func _add_query_host(app: String) -> void:

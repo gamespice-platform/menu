@@ -64,6 +64,15 @@ func setup(p_context: Dictionary) -> void:
 		_build()
 
 
+## Changes some setup keys while the menu is up (a map list that arrived late). Pages with `on_context()` are told.
+func update_context(patch: Dictionary) -> void:
+	context.merge(patch, true)
+	for id: String in _pages:
+		var page := _pages[id].page as Control
+		if is_instance_valid(page) and page.is_node_ready() and page.has_method(&"on_context"):
+			page.call(&"on_context")
+
+
 func _ready() -> void:
 	if not _built:
 		_build()

@@ -9,10 +9,12 @@ extends Control
 ## and its data in `res://game/start.json`: `name`, `id`, `settings` (the game's settings namespace),
 ## `settings_dir` (only when it is not the default) and `bots` (the solo default; absent, no option).
 ## Hosting needs `server_scene` and `module` (as in `game.yml`); `max_players` is optional.
-## The map picker is `maps` (ids or `{id, name}`) or `maps_script`, a script with a static
-## `start_menu_maps()` returning the same; a row with `solo_only` (downloaded when picked) is refused
-## for hosting. The choice reaches a solo game as `GSRegistry` `gs_solo`
-## `start_map`, a hosted one as `--map <id>` and, when given, the console's `map_command <id>`.
+## The map picker is `maps` (ids or `{id, name, detail, group, modes, image}`), `maps_script`, a script with a static
+## `start_menu_maps()` returning the same, and every map the game's packs and collections publish; a row with
+## `solo_only` is refused for hosting. `modes` are the game modes (`{id, name, detail}`, the default first) and
+## `options` the match options, keyed by cvar name (docs/start-menu.md). The choice reaches the match as
+## [code]gs_native_choice.gd[/code] says; the map also as `GSRegistry` `gs_solo` `start_map`, and for a hosted match
+## as `--map <id>` and, when given, the console's `map_command <id>`.
 ## `id` is also the app the server is listed under on TMC.
 ## The picture behind the menu is [constant BACKGROUND], or the path in `background`; without one the menu is plain.
 ##
@@ -22,12 +24,12 @@ extends Control
 const DATA := "res://game/start.json"
 const BACKGROUND := "res://game/start_background.jpg"
 const MENU := "res://addons/gs_menu/start/gs_start_menu.gd"
-const STYLE := "res://addons/gs_menu/start/gs_start_style.gd"
 const SESSION := preload("gs_native_session.gd")
 const HOST := preload("gs_native_host.gd")
 const CLASSES := preload("gs_native_class.gd")
 const COVER := preload("gs_native_cover.gd")
 const WINDOW_STORE := preload("../runtime/gs_menu_window_store.gd")
+const CHOICE := preload("gs_native_choice.gd")
 const AUTH_CONFIG := "res://client/auth.json"
 
 ## The solo bot count the game is started with; negative leaves the game's own.
@@ -41,6 +43,9 @@ var _data: Dictionary = {}
 var _auth: Node = null
 var _session: Node = null
 var _signing_in: bool = false
+## gs-game's pack and collection maps; null where nothing can be downloaded.
+var _content: Node = null
+var _starting: bool = false
 
 
 ## What the web shell's solo service answers, as far as a native build needs it.
@@ -72,16 +77,13 @@ static func goes_straight_in(web: bool, dedicated: bool, display: String, user_a
 
 ## The `setup` context for the menu, from a game's [constant DATA].
 static func context_from(data: Dictionary) -> Dictionary:
-	var options: Array = []
-	if data.has("bots"):
-		options.append({"key": "bot_quota", "label": "Bots", "type": "int",
-			"default": int(data["bots"]), "min": 0, "choices": []})
 	var context := {
 		"game_id": str(data.get("id", "")),
 		"game_name": str(data.get("name", ProjectSettings.get_setting("application/config/name", "GameSpice"))),
 		"is_web": false,
 		"maps": maps_from(data),
-		"play_options": options,
+		"modes": data.get("modes", []) if CHOICE.supported() else [],
+		"play_options": CHOICE.options_from(data),
 	}
 	if data.has("settings"):
 		context["settings_namespace"] = str(data["settings"])
@@ -107,14 +109,16 @@ static func maps_from(data: Dictionary) -> Array:
 			rows.append(entry)
 		elif str(entry) != "":
 			rows.append({"id": str(entry), "name": str(entry)})
-	if not rows.is_empty():
-		rows.push_front({"id": "", "name": "Default map"})
-	return rows
+	return CHOICE.merge_rows(rows, [])
 
 
-## Whether the row for [param map] is one only a solo game can fetch: a self-hosted server has no content client.
+## Whether the row for [param map] is one a self-hosted server cannot run: marked so, or the game downloads it itself
+## and this build has no content client to give the server.
 static func solo_only(rows: Array, map: String) -> bool:
-	return map != "" and rows.any(func(row: Dictionary) -> bool: return str(row.get("id", "")) == map and bool(row.get("solo_only", false)))
+	var fetches := ResourceLoader.exists(CHOICE.CONTENT)
+	return map != "" and rows.any(func(row: Dictionary) -> bool:
+		return str(row.get("id", "")) == map and (bool(row.get("solo_only", false))
+			or (str(row.get("delivery", "")) == "game" and not fetches)))
 
 
 func _open_menu() -> void:
@@ -127,6 +131,8 @@ func _open_menu() -> void:
 	_data = data
 	_build_auth()
 	_show_menu()
+	# The tree's root takes no children while this scene is entering.
+	_install_content.call_deferred()
 	if _auth != null:
 		_resume_sign_in()
 
@@ -158,7 +164,44 @@ func _restore_window() -> void:
 		DisplayServer.window_set_position(screen.position + (screen.size - size) / 2)
 
 
+func _install_content() -> void:
+	if not ResourceLoader.exists(CHOICE.CONTENT):
+		return
+	_content = (load(CHOICE.CONTENT) as GDScript).call(&"install", get_tree())
+	if _content == null:
+		return
+	_content.connect(&"maps_changed", _update_maps)
+	_content.connect(&"progress", _on_progress)
+	_update_maps()
+
+
+## The maps the menu lists now: the game's own, then the published ones.
+func _rows() -> Array:
+	return CHOICE.merge_rows(maps_from(_data), _content.call(&"rows") if _content != null else [])
+
+
+func _update_maps() -> void:
+	if _menu == null or _content == null:
+		return
+	_menu.call(&"update_context", {"maps": _rows(), "map_picture": Callable(_content, &"picture")})
+
+
+func _on_progress(fraction: float, text: String) -> void:
+	if _starting:
+		_tell_page(&"show_progress", [fraction, text])
+
+
+## Calls the open play page's [param method], when it has it.
+func _tell_page(method: StringName, args: Array) -> void:
+	if _menu == null:
+		return
+	for node: Node in _menu.find_children("*", "", true, false):
+		if node.has_method(&"options") and node.has_method(method):
+			node.callv(method, args)
+
+
 func _show_menu() -> void:
+	CHOICE.clear()
 	_menu = (load(MENU) as GDScript).new() as Control
 	add_child(_menu)
 	_menu.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -170,6 +213,7 @@ func _show_menu() -> void:
 	if _auth != null:
 		context["auth"] = _auth
 	_menu.call(&"setup", context)
+	_update_maps()
 
 
 ## The web shell's device-code sign-in: a code here, approved on the site in the player's browser.
@@ -237,24 +281,54 @@ func _on_device_code(user_code: String, uri: String, _expires_in: int) -> void:
 
 
 func _on_join(target: Dictionary) -> void:
+	CHOICE.clear()
 	_open_session().join(target)
 
 
 func _on_solo(options: Dictionary) -> void:
-	var extra: Dictionary = options.get("extra", {})
-	if str(options.get("mode", "solo")) == "host":
-		_host(options, extra)
+	if _starting:
 		return
-	_bots = int(extra.get("bot_quota", -1))
+	var extra: Dictionary = options.get("extra", {})
+	var hosting := str(options.get("mode", "solo")) == "host"
+	var map := str(options.get("map", ""))
+	if hosting and not _can_host(map):
+		return
+	if not await _prepare(map):
+		return
+	CHOICE.publish(CHOICE.of(options))
+	if hosting:
+		_host(options, extra)
+		# The child has its copy; a later join in this process must not read it.
+		CHOICE.clear.call_deferred()
+		return
+	_bots = int(extra.get(CHOICE.BOTS, -1))
 	if _bots >= 0 and not get_tree().node_added.is_connected(_apply_bots):
 		get_tree().node_added.connect(_apply_bots)
-	_ask_solo_map(str(options.get("map", "")))
+	# A game with map packs has its solo host already, and it was told in `_prepare`.
+	if _content == null or _content.get(&"packs") == null:
+		_ask_solo_map(map)
 	_cover_launch()
 	# Two frames, so it is on screen before the scene change blocks on the game's load. Not
 	# `frame_post_draw`, which a headless run never emits.
 	await get_tree().process_frame
 	await get_tree().process_frame
 	_enter_game()
+
+
+## Downloads [param map] when a pack holds it and it is not here yet. False when it could not be had, with the reason shown.
+func _prepare(map: String) -> bool:
+	if _content == null:
+		return true
+	_starting = true
+	var got: Object = await _content.call(&"prepare", map)
+	_starting = false
+	if not is_inside_tree():
+		return false
+	if got.get(&"ok"):
+		return true
+	var error := got.get(&"error") as Object
+	_say("That map could not be downloaded: %s" % (str(error.get(&"message")) if error != null else "unknown error"))
+	return false
 
 
 ## On the root, so it outlives this scene.
@@ -278,19 +352,26 @@ func _ask_solo_map(map: String) -> void:
 	registry.call(&"register", &"gs_solo", _solo)
 
 
-func _host(options: Dictionary, extra: Dictionary) -> void:
+func _can_host(map: String) -> bool:
 	if str(_data.get("server_scene", "")) == "" or str(_data.get("module", "")) == "":
 		_say("Hosting is not set up for this game.")
-		return
-	if solo_only(context_from(_data)["maps"], str(options.get("map", ""))):
+		return false
+	if solo_only(_rows(), map):
 		_say("That map is downloaded for single player only. Pick another map to host.")
-		return
+		return false
+	return true
+
+
+func _host(options: Dictionary, extra: Dictionary) -> void:
 	var settings := options.duplicate()
 	var _had := settings.erase("extra")
 	settings["server_scene"] = str(_data["server_scene"])
 	settings["module"] = str(_data["module"])
 	settings["max_players"] = int(_data.get("max_players", 0))
-	settings["bots"] = int(extra.get("bot_quota", -1))
+	settings["values"] = extra
+	var map := str(settings.get("map", ""))
+	settings["pack_map"] = _rows().any(func(row: Dictionary) -> bool:
+		return str(row["id"]) == map and str(row.get("delivery", "")) == "pack")
 	settings["map_command"] = str(_data.get("map_command", ""))
 	settings["app"] = str(_data.get("id", ""))
 	if _auth != null:
@@ -302,6 +383,8 @@ func _host(options: Dictionary, extra: Dictionary) -> void:
 func _open_session() -> SESSION:
 	if _session != null:
 		return _session as SESSION
+	if _content != null:
+		_content.call(&"set_solo", false)
 	var session := SESSION.new()
 	session.name = "Session"
 	session.theme = _menu.theme
@@ -323,6 +406,8 @@ func _on_session_ended(reason: String) -> void:
 	remove_child(_session)
 	_session.queue_free()
 	_session = null
+	if _content != null:
+		_content.call(&"set_solo", true)
 	_show_menu()
 	_say(reason)
 
@@ -361,8 +446,4 @@ func _say(message: String, kind: String = "error") -> void:
 		_note.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 		_note.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_note.text = message
-	if not ResourceLoader.exists(STYLE):
-		return
-	for node: Node in _menu.find_children("*", "", true, false):
-		if node.has_method(&"options") and node.get(&"_status") is Label:
-			(load(STYLE) as GDScript).call(&"set_status", node.get(&"_status"), message, kind)
+	_tell_page(&"on_status", [message, kind])

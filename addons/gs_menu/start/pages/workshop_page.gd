@@ -37,6 +37,7 @@ var _show: OptionButton = null
 var _sort: OptionButton = null
 var _status: Label = null
 var _retry: Button = null
+var _empty: Control = null
 var _grid: HFlowContainer = null
 var _pager: Control = null
 var _previous: Button = null
@@ -71,7 +72,7 @@ func on_shown(args: Dictionary) -> void:
 	if _grid == null:
 		return
 	_follow(API.auth_of(menu))
-	_sign_in.visible = not API.signed_in(menu)
+	_offer_sign_in()
 	var item := API.number_of(args, "item")
 	if item > 0:
 		_open_item(item)
@@ -104,6 +105,7 @@ func _build_browse() -> void:
 	sign_in.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	sign_in.pressed.connect(_ask_sign_in)
 	line.add_child(sign_in)
+	banner.visible = false
 	_sign_in = banner
 	_browse.add_child(banner)
 
@@ -130,6 +132,8 @@ func _build_browse() -> void:
 	_retry.visible = false
 	_retry.pressed.connect(_load)
 	_browse.add_child(_retry)
+	_empty = _empty_card()
+	_browse.add_child(_empty)
 	_grid = HFlowContainer.new()
 	_grid.add_theme_constant_override(&"h_separation", 14)
 	_grid.add_theme_constant_override(&"v_separation", 14)
@@ -151,6 +155,31 @@ func _build_browse() -> void:
 	_next = STYLE.button("Next")
 	_next.pressed.connect(_turn.bind(1))
 	pager.add_child(_next)
+
+
+## What a game with no packs shows. Most games start out here.
+func _empty_card() -> Control:
+	var card := STYLE.card()
+	card.visible = false
+	var row := HFlowContainer.new()
+	row.add_theme_constant_override(&"h_separation", 24)
+	row.add_theme_constant_override(&"v_separation", 16)
+	STYLE.card_body(card).add_child(row)
+	row.add_child(ART.plate(Vector2(260, CARD_ART), "map", 0))
+	var words := VBoxContainer.new()
+	words.custom_minimum_size.x = 300.0
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.alignment = BoxContainer.ALIGNMENT_CENTER
+	words.add_theme_constant_override(&"separation", 8)
+	row.add_child(words)
+	words.add_child(STYLE.heading("No packs for %s yet" % _game_name(), 2))
+	words.add_child(STYLE.text("Packs that work in %s are listed here as soon as somebody publishes one." % _game_name()))
+	return card
+
+
+## Signing in is only worth asking for when there is a pack to subscribe to.
+func _offer_sign_in() -> void:
+	_sign_in.visible = not _items.is_empty() and not API.signed_in(menu)
 
 
 func _filter(row: Control, choices: Array, width: float) -> OptionButton:
@@ -181,7 +210,7 @@ func _follow(auth: Object) -> void:
 
 func _session_changed() -> void:
 	_subscribed.clear()
-	_sign_in.visible = not API.signed_in(menu)
+	_offer_sign_in()
 	_close_item()
 	_load()
 
@@ -207,6 +236,7 @@ func _load() -> void:
 	var serial := _serial
 	_loaded = true
 	_retry.visible = false
+	_empty.visible = false
 	var game := API.context_string(menu, "game_id")
 	if game == "":
 		_items.clear()
@@ -241,6 +271,7 @@ func _load() -> void:
 	STYLE.set_status(_status, "")
 	_fill_kinds()
 	_draw_grid()
+	_empty.visible = _items.is_empty()
 
 
 func _read_subscribed(data: Dictionary) -> void:
@@ -269,7 +300,7 @@ func _fill_kinds() -> void:
 		choices.append({"value": "*mine", "label": "Subscribed"})
 	if kinds.size() > 1:
 		for kind in kinds:
-			choices.append({"value": kind, "label": DETAIL.kind_name(kind, true)})
+			choices.append({"value": kind, "label": DETAIL.kind_name(kind)})
 	_show.clear()
 	for choice: Dictionary in choices:
 		_show.add_item(str(choice["label"]))
@@ -334,6 +365,7 @@ func _draw_grid() -> void:
 			filler.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			filler.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			_grid.add_child(filler)
+	_offer_sign_in()
 	_filters.visible = not _items.is_empty()
 	_pager.visible = pages > 1
 	_previous.disabled = _page <= 1
@@ -341,7 +373,7 @@ func _draw_grid() -> void:
 	_page_label.text = "Page %d of %d" % [_page, pages]
 	if _items.is_empty():
 		_summary.text = "Packs made by the community for %s." % _game_name()
-		STYLE.set_status(_status, "There are no Workshop packs for %s yet." % _game_name())
+		STYLE.set_status(_status, "")
 	else:
 		_summary.text = "%d %s made by the community for %s." % [_items.size(), "pack" if _items.size() == 1 else "packs", _game_name()]
 		STYLE.set_status(_status, "Nothing here matches. Clear the search or pick All packs." if items.is_empty() else "")
@@ -365,7 +397,7 @@ func _card(item: Dictionary) -> Control:
 	var kinds := RULE.kinds_of(item)
 	var art := ART.plate(Vector2(0, CARD_ART), kinds[0] if not kinds.is_empty() else "", id)
 	box.add_child(art)
-	var badge := DETAIL.badge(DETAIL.kind_name(kinds[0], kinds[0] == "map") if not kinds.is_empty() else "Pack")
+	var badge := DETAIL.badge(DETAIL.kind_name(kinds[0]) if not kinds.is_empty() else "Pack")
 	badge.position = Vector2(8, 8)
 	art.add_child(badge)
 	API.picture(self, menu, API.string_of(item, "image"), art.get(&"picture"), _pictures)
@@ -480,16 +512,30 @@ func _open_item(id: int) -> void:
 	var data: Dictionary = res["data"]
 	var items := API.rows_of(data, "items")
 	if not res["ok"] or items.is_empty():
-		STYLE.set_status(status, str(res["message"]) if not res["ok"] else "That pack is not in the Workshop for %s." % _game_name(), "error")
+		if res["ok"]:
+			STYLE.set_status(status, "")
+			_refuse("Pack not found", "It is not in the Workshop for %s. It may have been removed." % _game_name())
+		else:
+			STYLE.set_status(status, str(res["message"]), "error")
 		return
 	var item := items[0]
 	var games := _games_of(data)
 	if not RULE.supports(item, API.context_string(menu, "game_id"), RULE.accepts_of(menu), games if not games.is_empty() else _games):
-		STYLE.set_status(status, "%s does not work in %s." % [API.string_of(item, "name"), _game_name()], "error")
+		STYLE.set_status(status, "")
+		_refuse(API.string_of(item, "name"), "This pack does not work in %s, so it cannot be used here. All packs lists the ones that do." % _game_name())
 		return
 	STYLE.set_status(status, "")
 	_read_subscribed(data)
 	DETAIL.fill(_detail, self, menu, item, API.rows_of(data, "credits"), _subscribe_button(id), _pictures)
+
+
+## A pack this game cannot use, said in a card rather than a page with one red line on it.
+func _refuse(title: String, why: String) -> void:
+	var card := STYLE.card()
+	var body := STYLE.card_body(card)
+	body.add_child(STYLE.heading(title, 2))
+	body.add_child(STYLE.text(why))
+	_detail.add_child(card)
 
 
 func _to_top() -> void:

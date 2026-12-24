@@ -32,7 +32,7 @@ static func fill(into: VBoxContainer, host: Node, menu: Object, item: Dictionary
 	badges.add_theme_constant_override(&"h_separation", 6)
 	side.add_child(badges)
 	for kind in kinds:
-		badges.add_child(badge(kind_name(kind, kind == "map")))
+		badges.add_child(badge(kind_name(kind)))
 	if item.get("official") == true:
 		badges.add_child(badge("Official"))
 	side.add_child(STYLE.heading(API.string_of(item, "name"), 1))
@@ -64,9 +64,13 @@ static func fill(into: VBoxContainer, host: Node, menu: Object, item: Dictionary
 		into.add_child(about)
 
 
-static func kind_name(kind: String, many: bool = false) -> String:
-	var named := "NPC" if kind == "npc" else kind.capitalize()
-	return named + "s" if many else named
+static func kind_name(kind: String) -> String:
+	match kind:
+		"npc":
+			return "NPCs"
+		"entity":
+			return "Entities"
+	return kind.capitalize() + "s"
 
 
 static func badge(text: String) -> PanelContainer:
@@ -190,6 +194,9 @@ static func _credit(host: Node, menu: Object, credit: Dictionary, pictures: Dict
 		link.clip_text = true
 		link.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		link.custom_minimum_size = Vector2(1, 32)
+		# The theme's button padding would set the address in from the name above it.
+		for state: StringName in [&"normal", &"hover", &"pressed", &"hover_pressed"]:
+			link.add_theme_stylebox_override(state, StyleBoxEmpty.new())
 		link.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		link.pressed.connect(func() -> void: API.open_link(menu, url))
 		text.add_child(link)

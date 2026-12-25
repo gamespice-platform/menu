@@ -68,10 +68,15 @@ A mode in `start.json` is `{id, name, detail}`, the default first. One mode is s
 
 A map says which modes it hosts with `modes`; without it, a map (a pack's too) whose `map_kind` is a mode's `id` hosts that mode alone, and any other map hosts all.
 
+### Console
+
+With GameSpice Console in the build, the menu has a Console button and answers the console key. A setting is saved in the game's settings document. A value the menu cannot apply yet is stored, and applied when a solo or self-hosted match starts; `stored` lists them and `unset <name>` forgets one.
+
 ### Options
 
 An option in `start.json` is `{key, label, type, default}` with `min`, `max`, `step` (numbers), `choices` (`[{value, label}]`) and `description`.
 
+- `tab: "advanced"` puts the option on the Advanced tab, in the card its `group` names. What a player sets is kept in `user://gs_menu_start_choices.json`; "Reset to defaults" forgets it.
 - `key` is the cvar's own name, or `<prefix>_<config field>` where the two differ; the field spelling reaches both kinds of match. The menu writes every value into `GS_START_OPTIONS`; the game's config binder takes them in solo, and the server sets the cvars when hosting.
 - `modes` limits an option to some modes; `only` (`"solo"` or `"host"`) to one kind of match. List nothing the game ignores: run GameSpice Game's `res://addons/gs_game/qa/gs_game_start_probe.tscn` in the game (`-- --host` for the server), which fails on an option that did not arrive.
 - The client shell carries a copy: run gs-server-deploy's `tools/sync_start_data.py` after a change.

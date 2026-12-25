@@ -119,7 +119,9 @@ func _boot(settings: Dictionary) -> void:
 	config.set(&"port", int(settings.get("web_port", 6065)) if web else port)
 	config.set(&"enet_port", port)
 	config.set(&"bind_address", str(settings.get("bind_ip", "*")))
-	config.set(&"tickrate", int(ProjectSettings.get_setting("physics/common/physics_ticks_per_second", 60)))
+	var chosen: Dictionary = settings.get("values", {})
+	config.set(&"tickrate", int(str(chosen.get("sv_tickrate",
+		ProjectSettings.get_setting("physics/common/physics_ticks_per_second", 60)))))
 	if settings.has("max_players"):
 		config.set(&"max_players", int(settings["max_players"]))
 	config.set(&"password", str(settings.get("password", "")))

@@ -9,6 +9,7 @@ signal exit_requested
 signal sign_in_requested
 
 const STYLE := preload("gs_start_style.gd")
+const CONSOLE := preload("gs_start_console.gd")
 const CHANNEL := "menu.start"
 
 ## Pages registered when their file exists: id, title, order, home subtitle.
@@ -53,6 +54,8 @@ var _host: Control = null
 var _home: Control = null
 var _user: Control = null
 var _tweens: Dictionary[Control, Tween] = {}
+var _console: Node = null
+var _console_button: Button = null
 
 
 func setup(p_context: Dictionary) -> void:
@@ -90,6 +93,20 @@ func add_page(id: String, title: String, page: Control, order: int, subtitle: St
 		_home.call(&"refresh")
 		if _current == id:
 			_show(id, {}, false)
+
+
+func _attach_console() -> void:
+	if _console != null or not is_inside_tree():
+		return
+	_console = CONSOLE.attach(self)
+	_console_button.visible = _console != null
+	if _console != null:
+		_console_button.pressed.connect(func() -> void: _console.call(&"toggle"))
+
+
+## A registered page, or null.
+func page_node(id: String) -> Control:
+	return _pages[id].page as Control if _pages.has(id) else null
 
 
 func has_page(id: String) -> bool:
@@ -214,6 +231,9 @@ func _build() -> void:
 	_back_button.visible = false
 	_back_button.pressed.connect(go_back)
 	top.add_child(_back_button)
+	_console_button = STYLE.button("Console")
+	_console_button.tooltip_text = "Open the console (the key under Escape)"
+	_console_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var names := VBoxContainer.new()
 	names.add_theme_constant_override(&"separation", -2)
 	names.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -229,6 +249,7 @@ func _build() -> void:
 	names.add_child(_title)
 	_user = preload("gs_start_user.gd").new()
 	_user.set(&"menu", self)
+	top.add_child(_console_button)
 	top.add_child(_user)
 
 	_host = Control.new()
@@ -246,6 +267,9 @@ func _build() -> void:
 	_apply_context()
 	_fit()
 	_home.call(&"on_shown", {})
+	_console_button.visible = false
+	# The console needs the tree, and setup() may run before the menu is in it.
+	_attach_console.call_deferred()
 
 
 ## The way back on the left, the account note on the right.

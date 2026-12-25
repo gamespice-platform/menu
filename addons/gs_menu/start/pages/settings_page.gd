@@ -20,6 +20,15 @@ func on_shown(_args: Dictionary) -> void:
 	_screen.open()
 
 
+## The settings the screen edits, built on first ask; the console writes the same ones.
+func settings_manager() -> Object:
+	if _screen == null:
+		_build()
+		if _screen != null:
+			_screen.visible = false
+	return _screen.settings if _screen != null else null
+
+
 func on_hidden() -> void:
 	if _screen != null and _screen.visible:
 		_screen.visible = false
@@ -61,7 +70,7 @@ func _find_game_menu(context: Dictionary) -> GSMenu:
 		return (given as GSMenuSettings).menu
 	if given is GSMenu:
 		return given as GSMenu
-	for node in get_tree().root.find_children("*", "CanvasLayer", true, false):
+	for node in menu.get_tree().root.find_children("*", "CanvasLayer", true, false):
 		if node is GSMenu:
 			return node as GSMenu
 	return null
@@ -73,7 +82,7 @@ func _build_stock(context: Dictionary) -> void:
 	_own.app_namespace = StringName(str(context.get("settings_namespace", context.get("game_id", "game"))))
 	_own.directory = str(context.get("settings_directory", _own.directory))
 	_own.map_menu = false
-	add_child(_own)
+	menu.add_child(_own)
 	var loaded := _own.setup(null, false)
 	if not loaded.ok:
 		GSLog.warn(CHANNEL, "settings did not load", {"why": loaded.error.message})

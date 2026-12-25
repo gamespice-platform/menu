@@ -2,14 +2,16 @@ extends Control
 ## Play Solo or Self-Host: choose one first; solo shows no network options. Starting emits the
 ## start menu's solo_requested; this page runs nothing itself.
 ## Optional context keys: default_port, default_web_port, max_players, modes (the default first; one is shown as a fixed line),
-## map_picture (row -> Texture2D, may await), option_changed ((key, value), for an option with `reloads`). on_shown args: mode ("solo"|"host"), map, game_mode.
-## A play option may add `modes` (the game modes it means something in) and `only` ("solo" or "host").
+## map_picture (row -> Texture2D, may await), option_changed ((key, value), for an option with `reloads`). on_shown args: mode ("solo"|"host"), map, game_mode, tab.
+## A play option may add `modes` (the game modes it means something in), `only` ("solo" or "host"), and `tab: "advanced"` with the card `group`.
 ## A game with no maps whose modes carry an `image` picks its mode from picture cards instead of a drop-down.
 ## A mode is {id, name, detail} and may add `image`, `only`, `set` ({option key: value} sent with it) and `needs_map` (it has no default map).
 
 const STYLE := preload("../gs_start_style.gd")
 const MAP_PICKER := preload("../gs_start_map_picker.gd")
 const SPLIT := preload("../gs_start_split.gd")
+const ADVANCED := preload("../gs_start_advanced.gd")
+const MEMORY := preload("../gs_start_memory.gd")
 ## Under this height the two choices are one line each.
 const SHORT_PAGE := 620.0
 const DEFAULT_PORT := 6070
@@ -60,6 +62,12 @@ var _server_name: LineEdit = null
 var _password: LineEdit = null
 var _register: Button = null
 var _open_note: Label = null
+var _tabs: HFlowContainer = null
+var _advanced: ADVANCED = null
+var _tab := 0
+var _has_advanced := false
+## While saved values are put back into the controls, their change signals save nothing.
+var _restoring := false
 
 
 func _ready() -> void:
@@ -77,8 +85,15 @@ func _ready() -> void:
 	if _is_web():
 		_host_card.disabled = true
 		page.add_child(STYLE.text("Self-hosting needs the native app: a browser cannot accept connections. Play Solo works here.", true))
+	_tabs = STYLE.tabs(PackedStringArray(["Setup", "Advanced"]), _set_tab)
+	_tabs.name = "Tabs"
+	page.add_child(_tabs)
 	_form = SPLIT.new()
 	page.add_child(_form)
+	_advanced = ADVANCED.new()
+	_advanced.name = "Advanced"
+	_advanced.reset_asked.connect(_reset_advanced)
+	page.add_child(_advanced)
 	_build_form()
 	_footer = _build_footer()
 	page.add_child(_footer)
@@ -119,6 +134,8 @@ func on_shown(args: Dictionary) -> void:
 		_mode_picked()
 	if map != "":
 		_map.select(map)
+	if args.has("tab"):
+		_set_tab(1 if str(args["tab"]) == "advanced" else 0)
 	set_busy(false)
 	STYLE.set_status(_status, "")
 	if _mode == "":
@@ -240,6 +257,9 @@ func _build_form() -> void:
 	_register = STYLE.toggle(false)
 	net.add_child(STYLE.field("Register server in TMC", _register, "Lists it in the server browser under your public IP address."))
 	_form.side.add_child(network)
+	_restore_server()
+	for control: Control in _server_controls().values():
+		_watch(control, _remember_server)
 	_fill_maps()
 
 
@@ -295,10 +315,12 @@ func _fill_game(context: Dictionary) -> void:
 	for child in _game_rows.get_children():
 		_game_rows.remove_child(child)
 		child.queue_free()
+	_advanced.clear()
 	_specs.clear()
 	_options.clear()
 	_fields.clear()
-	var rows := _game_rows
+	var saved := MEMORY.section(_game_id(), MEMORY.OPTIONS)
+	_restoring = true
 	for spec: Variant in context.get("play_options", []):
 		if not spec is Dictionary or str((spec as Dictionary).get("key", "")) == "":
 			continue
@@ -307,11 +329,131 @@ func _fill_game(context: Dictionary) -> void:
 		if kept.has(key):
 			d["default"] = kept[key]
 		_specs[key] = d
-		_options[key] = _control_for(d)
+		var shown := d.duplicate()
+		if saved.has(key) and not bool(d.get("reloads", false)) and _takes(d, saved[key]):
+			shown["default"] = saved[key]
+		_options[key] = _control_for(shown)
 		_fields[key] = STYLE.field(str(d.get("label", key)), _options[key], str(d.get("description", "")))
-		rows.add_child(_fields[key])
+		if str(d.get("tab", "")) == "advanced":
+			_advanced.add(str(d.get("group", "")), _fields[key])
+		else:
+			_game_rows.add_child(_fields[key])
+		_watch(_options[key], _remember_options)
 		if bool(d.get("reloads", false)) and _options[key] is OptionButton:
 			(_options[key] as OptionButton).item_selected.connect(func(_at: int) -> void: _reload.call_deferred(key))
+	_restoring = false
+
+
+func _game_id() -> String:
+	return str(_context().get("game_id", ""))
+
+
+## Whether a saved value still fits the option: a game may have changed its choices or its type since.
+static func _takes(spec: Dictionary, value: Variant) -> bool:
+	var choices: Array = spec.get("choices", [])
+	if not choices.is_empty():
+		return choices.any(func(c: Variant) -> bool:
+			return str((c as Dictionary).get("value", (c as Dictionary).get("id", "")) if c is Dictionary else c) == str(value))
+	var type := str(spec.get("type", "string")).to_lower()
+	if type == "int" or type == "float":
+		return value is float or value is int
+	return value is bool if type == "bool" else value is String
+
+
+static func _watch(control: Control, changed: Callable) -> void:
+	if control is OptionButton:
+		(control as OptionButton).item_selected.connect(changed.unbind(1))
+	elif control is SpinBox:
+		(control as SpinBox).value_changed.connect(changed.unbind(1))
+	elif control is Button:
+		(control as Button).toggled.connect(changed.unbind(1))
+	elif control is LineEdit:
+		(control as LineEdit).text_changed.connect(changed.unbind(1))
+
+
+## Keeps what is off its default, and forgets what was put back to it.
+func _remember_options() -> void:
+	if _restoring:
+		return
+	var saved := MEMORY.section(_game_id(), MEMORY.OPTIONS)
+	for key: String in _options:
+		var value: Variant = _read(_options[key])
+		if _moved(value, _specs[key].get("default")):
+			saved[key] = value
+		else:
+			saved.erase(key)
+	MEMORY.store(_game_id(), MEMORY.OPTIONS, saved)
+
+
+func _server_controls() -> Dictionary:
+	return {"server_name": _server_name, "max_players": _max_players, "bind_ip": _bind, "port": _port,
+		"web_clients": _web, "web_port": _web_port, "register_tmc": _register}
+
+
+func _restore_server() -> void:
+	var saved := MEMORY.section(_game_id(), MEMORY.SERVER)
+	var controls := _server_controls()
+	for key: String in saved:
+		var control := controls.get(key) as Control
+		var value: Variant = saved[key]
+		if control is SpinBox and (value is float or value is int):
+			(control as SpinBox).value = float(value)
+		elif control is Button and value is bool:
+			(control as Button).set_pressed_no_signal(value)
+		elif control is LineEdit and value is String:
+			(control as LineEdit).text = value
+	_web_port_row.visible = _web.button_pressed
+	_check_open()
+
+
+func _remember_server() -> void:
+	var values := {}
+	var controls := _server_controls()
+	for key: String in controls:
+		var control := controls[key] as Control
+		if control is SpinBox:
+			values[key] = int((control as SpinBox).value)
+		elif control is Button:
+			values[key] = (control as Button).button_pressed
+		else:
+			values[key] = (control as LineEdit).text
+	MEMORY.store(_game_id(), MEMORY.SERVER, values)
+
+
+func _reset_advanced() -> void:
+	for key: String in _options:
+		var spec := _specs[key]
+		if str(spec.get("tab", "")) != "advanced":
+			continue
+		var control := _options[key]
+		var value: Variant = spec.get("default")
+		if control is OptionButton:
+			var o := control as OptionButton
+			for i in o.item_count:
+				if str(o.get_item_metadata(i)) == str(value):
+					o.select(i)
+		elif control is SpinBox:
+			(control as SpinBox).value = float(value) if value != null else (control as SpinBox).min_value
+		elif control is Button:
+			(control as Button).button_pressed = bool(value)
+		else:
+			(control as LineEdit).text = "" if value == null else str(value)
+	_remember_options()
+
+
+func _set_tab(tab: int) -> void:
+	_tab = tab
+	(_tabs.get_child(clampi(tab, 0, 1)) as Button).set_pressed_no_signal(true)
+	_show_tab()
+
+
+func _show_tab() -> void:
+	if _tabs == null or _advanced == null:
+		return
+	var advanced := _tab == 1 and _has_advanced
+	_tabs.visible = _mode != "" and _has_advanced
+	_form.visible = _mode != "" and not advanced
+	_advanced.visible = _mode != "" and advanced
 
 
 ## An option that changes the rest of the form (which game, where the menu serves several): its owner sends a new context.
@@ -442,8 +584,10 @@ func _offer_options() -> void:
 	var any := not _modes.is_empty()
 	for key: String in _fields:
 		_fields[key].visible = _offered(_specs[key])
-		any = any or _fields[key].visible
+		any = any or (_fields[key].visible and str(_specs[key].get("tab", "")) != "advanced")
 	_game_card.visible = any
+	_has_advanced = _advanced.offer()
+	_show_tab()
 
 
 func _summarise() -> void:
@@ -547,7 +691,6 @@ func _set_mode(mode: String) -> void:
 		return
 	_solo_card.set_pressed_no_signal(_mode == "solo")
 	_host_card.set_pressed_no_signal(_mode == "host")
-	_form.visible = _mode != ""
 	_footer.visible = _mode != ""
 	_network.visible = _mode == "host"
 	_start.text = "Start server" if _mode == "host" else "Start"

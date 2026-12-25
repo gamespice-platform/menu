@@ -32,6 +32,8 @@ const COVER := preload("gs_native_cover.gd")
 const WINDOW_STORE := preload("../runtime/gs_menu_window_store.gd")
 const CHOICE := preload("gs_native_choice.gd")
 const RETURN := preload("gs_native_return.gd")
+const STORED := preload("gs_native_stored.gd")
+const MEMORY := preload("../start/gs_start_memory.gd")
 const AUTH_CONFIG := "res://client/auth.json"
 
 ## The solo bot count the game is started with; negative leaves the game's own.
@@ -294,7 +296,11 @@ func _on_join(target: Dictionary) -> void:
 func _on_solo(options: Dictionary) -> void:
 	if _starting:
 		return
-	var extra: Dictionary = options.get("extra", {})
+	# Console values first, so what was moved on the menu wins.
+	var stored := MEMORY.section(str(_data.get("id", "")), MEMORY.CVARS)
+	var extra := stored.duplicate()
+	extra.merge(options.get("extra", {}), true)
+	options = options.merged({"extra": extra}, true)
 	var hosting := str(options.get("mode", "solo")) == "host"
 	var map := str(options.get("map", ""))
 	if hosting and not _can_host(map):
@@ -314,6 +320,10 @@ func _on_solo(options: Dictionary) -> void:
 	if _content == null or _content.get(&"packs") == null:
 		_ask_solo_map(map)
 	RETURN.arm(scene_file_path, _forget_solo)
+	if not stored.is_empty():
+		var replay := STORED.new()
+		replay.setup(stored)
+		get_tree().root.add_child.call_deferred(replay)
 	_cover_launch()
 	# Two frames, so it is on screen before the scene change blocks on the game's load. Not
 	# `frame_post_draw`, which a headless run never emits.

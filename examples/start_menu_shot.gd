@@ -90,6 +90,15 @@ func _run() -> void:
 		if id in ["solo", "host"]:
 			await _shoot_play(menu, id)
 			continue
+		if id == "advanced":
+			for mode: String in ["solo", "host"]:
+				menu.call(&"open_page", "play", {"mode": mode, "tab": "advanced"})
+				await get_tree().create_timer(1.0).timeout
+				await _save(id + "_" + mode)
+			continue
+		if id == "console":
+			await _shoot_console(menu)
+			continue
 		menu.call(&"open_page", id)
 		await get_tree().create_timer(float(_args.get("wait", "0.8" if id in ["home", "credits", "play"] else "4"))).timeout
 		if _args.has("sample"):
@@ -149,6 +158,23 @@ func _shoot_play(menu: Control, id: String) -> void:
 	# The other tab shares the search, so leave it as found.
 	(picker.get(&"_search") as LineEdit).text = ""
 	(picker.get(&"_search") as LineEdit).text_changed.emit("")
+
+
+## The console over the menu, with one value the menu cannot apply yet typed into it.
+func _shoot_console(menu: Control) -> void:
+	menu.call(&"open_page", "home")
+	await get_tree().create_timer(0.8).timeout
+	var console := menu.get(&"_console") as Node
+	if console == null:
+		print("ERROR: the start menu has no console")
+		_bad += 1
+		return
+	console.call(&"open")
+	console.call(&"submit", "fc_respawn_delay_sec 2")
+	console.call(&"submit", "stored")
+	await get_tree().create_timer(0.8).timeout
+	await _save("console")
+	console.call(&"close")
 
 
 ## One game's shipped maps, modes, options and previews.

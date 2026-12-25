@@ -23,6 +23,10 @@ func _ready() -> void:
 
 func _run() -> void:
 	print("gs-menu start menu self-test")
+	# Choices persist: the run keeps its own, so an earlier run cannot change what a page shows.
+	var scratch := load(START + "gs_start_memory.gd") as GDScript
+	scratch.set(&"path", "user://start_menu_selftest_choices.json")
+	DirAccess.remove_absolute(str(scratch.get(&"path")))
 	var all_loaded := true
 	for dir: String in [START, START + "pages/", LAUNCH]:
 		for file in ResourceLoader.list_directory(dir):
@@ -39,6 +43,7 @@ func _run() -> void:
 		await _test_map_picture()
 		await _test_match()
 		await _test_back_and_focus()
+		await _test_advanced_and_console()
 	print("\n%d passed, %d failed" % [_passed, _failed])
 	get_tree().quit(1 if _failed > 0 or _passed == 0 else 0)
 
@@ -332,6 +337,41 @@ func _test_map_picture() -> void:
 
 
 ## Waits for the page's slide to end; false when it has not after 3 s.
+## The Advanced tab keeps what is moved on it, and the console keeps a name nobody has yet.
+func _test_advanced_and_console() -> void:
+	var memory := load(START + "gs_start_memory.gd") as GDScript
+	DirAccess.remove_absolute(str(memory.get(&"path")))
+	var context := {"game_id": "demo", "game_name": "Demo", "api_base": "http://127.0.0.1:9", "is_web": false,
+		"settings_directory": "user://start_menu_selftest_settings", "maps": [{"id": "one", "name": "One"}],
+		"play_options": [{"key": "sv_tickrate", "label": "Tick rate", "type": "string", "tab": "advanced", "group": "Performance",
+			"default": "66", "choices": ["66", "33"]}]}
+	for pass_at in 2:
+		var menu: Control = (load(START + "gs_start_menu.gd") as GDScript).new()
+		menu.call(&"setup", context)
+		add_child(menu)
+		menu.call(&"open_page", "play", {"mode": "solo", "tab": "advanced"})
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var play := menu.call(&"page_node", "play") as Control
+		var tabs := play.find_child("Tabs", true, false) as Control
+		_check(tabs != null and tabs.visible, "a game with an advanced option has the tab")
+		var option := (play.get(&"_options") as Dictionary).get("sv_tickrate") as OptionButton
+		_check(option != null and option.is_visible_in_tree(), "the advanced tab shows its option")
+		if option != null and pass_at == 0:
+			option.select(1)
+			option.item_selected.emit(1)
+		elif option != null:
+			_check(option.selected == 1, "an advanced choice is kept")
+		var console := menu.get(&"_console") as Node
+		if console != null and pass_at == 0:
+			console.call(&"submit", "zz_later 3")
+			var kept: Dictionary = memory.call(&"section", "demo", "cvars")
+			_check(str(kept.get("zz_later", "")) == "3", "the console stores a name nothing has yet")
+		menu.queue_free()
+		await get_tree().process_frame
+	DirAccess.remove_absolute(str(memory.get(&"path")))
+
+
 func _settled(view: Control) -> bool:
 	var deadline := Time.get_ticks_msec() + 3000
 	while Time.get_ticks_msec() < deadline:

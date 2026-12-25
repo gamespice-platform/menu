@@ -40,6 +40,8 @@ var _rows: Array[Dictionary] = []
 var _shown: Array[int] = []
 var _selected := ""
 var _mode := ""
+## The modes the grid can browse: a map any of them hosts is listed, whichever is chosen. Empty lists the chosen mode's.
+var browse_modes := PackedStringArray()
 ## The mode has no default map: one of its maps is always chosen.
 var _needs_map := false
 var _group := ""
@@ -266,6 +268,13 @@ func _first_map() -> String:
 	return found
 
 
+func _listed(row: Dictionary) -> bool:
+	var modes: Variant = row.get("modes", [])
+	if browse_modes.is_empty() or not (modes is Array) or (modes as Array).is_empty():
+		return _hosts(row)
+	return Array(browse_modes).any(func(mode: String) -> bool: return (modes as Array).has(mode))
+
+
 func _hosts(row: Dictionary) -> bool:
 	var modes: Variant = row.get("modes", [])
 	return _mode == "" or not (modes is Array) or (modes as Array).is_empty() or (modes as Array).has(_mode)
@@ -325,7 +334,7 @@ func _refilter(to_top: bool) -> void:
 			if words.is_empty() and _group == "" and not _needs_map:
 				_shown.append(i)
 			continue
-		if not _hosts(row):
+		if not _listed(row):
 			continue
 		if _group == "*local":
 			if not bool(row.get("downloaded", true)):

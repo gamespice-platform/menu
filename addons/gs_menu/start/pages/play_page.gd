@@ -534,7 +534,8 @@ func _fill_cards() -> void:
 				"name": str(entry.get("name", "")), "detail": str(entry.get("detail", "")),
 				"image": entry.get("image", "")}))
 	else:
-		_map.set_rows(maps, context.get("modes", []))
+		_map.browse_modes = PackedStringArray(_modes.map(func(entry: Dictionary) -> String: return str(entry.get("id", ""))))
+		_map.set_rows(maps, context.get("modes", []), true)
 	if _game_mode != null:
 		(_mode_rows.get_child(0) as Control).visible = not _mode_cards
 	_form.use_main = _mode_cards or not maps.is_empty()
@@ -547,7 +548,20 @@ func _on_card_picked(id: String) -> void:
 				_game_mode.select(i)
 		_mode_picked()
 	else:
+		_follow_map(id)
 		_summarise()
+
+
+## The grid lists every mode's maps: picking one the chosen mode cannot host chooses a mode that can.
+func _follow_map(id: String) -> void:
+	var modes: Variant = _map.row_of(id).get("modes", [])
+	if _game_mode == null or not (modes is Array) or (modes as Array).is_empty() or (modes as Array).has(_chosen_mode()):
+		return
+	for i in _game_mode.item_count:
+		if (modes as Array).has(str(_game_mode.get_item_metadata(i))):
+			_game_mode.select(i)
+			_mode_picked()
+			return
 
 
 func _chosen_mode() -> String:

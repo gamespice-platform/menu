@@ -194,7 +194,7 @@ func _test_match() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	var picker := play.get(&"_map") as Control
-	_check(int(picker.call(&"shown_count")) == 200, "maps of another mode are not listed (%d)" % int(picker.call(&"shown_count")))
+	_check(int(picker.call(&"shown_count")) == 240, "every mode's maps are listed by default (%d)" % int(picker.call(&"shown_count")))
 	_check((picker.get(&"_cards") as Dictionary).size() < 60, "only the cards in view exist (%d)" % (picker.get(&"_cards") as Dictionary).size())
 	var asked: Dictionary = play.call(&"options")
 	_check((asked["extra"] as Dictionary).keys() == ["bot_quota"], "an option of another mode or of a server is not sent: %s" % [asked["extra"]])
@@ -210,10 +210,14 @@ func _test_match() -> void:
 	asked = play.call(&"options")
 	_check((asked["extra"] as Dictionary).keys() == ["bot_quota", "mp_roundtime", "sv_only"], "hosting a bomb match sends its options")
 	_check(asked["map"] == "", "a map the new mode cannot play is let go")
+	picker.call(&"select", "map_200")
+	asked = play.call(&"options")
+	_check(asked["map"] == "map_200" and asked["game_mode"] == "tdm", "picking a map of another mode chooses its mode")
+	play.call(&"on_shown", {"mode": "host", "game_mode": "bomb"})
 	var search := picker.get(&"_search") as LineEdit
 	search.text = "map 12"
 	search.text_changed.emit(search.text)
-	_check(int(picker.call(&"shown_count")) == 1, "the search narrows the list (%d)" % int(picker.call(&"shown_count")))
+	_check(int(picker.call(&"shown_count")) == 13, "the search narrows the list (%d)" % int(picker.call(&"shown_count")))
 	for extent: Vector2 in [Vector2(1152, 648), Vector2(1920, 1080), Vector2(480, 854)]:
 		holder.size = extent
 		menu.size = extent
@@ -258,7 +262,7 @@ func _test_modes(menu: Control, play: Control) -> void:
 	_check(sent.is_empty() and (play.get(&"_status") as Label).text.contains("Pick a map"), "a mode without a map does not start")
 	menu.disconnect(&"solo_requested", note)
 	menu.call(&"update_context", {"maps": [{"id": "", "name": "Default map"}, {"id": "f1", "name": "F1", "map_kind": "far", "downloaded": false}, {"id": "n1", "name": "N1", "map_kind": "near"}, {"id": "f2", "name": "F2", "map_kind": "far"}]})
-	_check(play.call(&"options")["map"] == "f2" and int(picker.call(&"shown_count")) == 2, "its own maps are listed and one that is here is chosen")
+	_check(play.call(&"options")["map"] == "f2" and int(picker.call(&"shown_count")) == 3, "every map is listed and one of the mode's that is here is chosen")
 	play.call(&"on_shown", {"mode": "solo", "game_mode": "near"})
 	_check(play.call(&"options")["map"] == "n1", "the other mode picks its own map")
 	menu.call(&"update_context", {"maps_note": "Could not load"})

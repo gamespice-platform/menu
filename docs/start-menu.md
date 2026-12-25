@@ -66,7 +66,7 @@ A mode in `start.json` is `{id, name, detail}`, the default first. One mode is s
 | `needs_map` | `true`: no "Default map"; one of the mode's maps is always chosen. |
 | `quick_play` | `false`: the game's servers do not report this mode, so Quick Play does not search by it and shows its maps as a filter. |
 
-A map says which modes it hosts with `modes`; without it, a map (a pack's too) whose `map_kind` is a mode's `id` hosts that mode alone, and any other map hosts all.
+A map says which modes it hosts with `modes`; without it, a map (a pack's too) whose `map_kind` is a mode's `id` hosts that mode alone, and any other map hosts all. The play page lists every mode's maps whichever mode is chosen, with a filter chip per mode ("All" first), and picking a map the chosen mode cannot host chooses a mode that can.
 
 ### First opening
 

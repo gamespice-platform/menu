@@ -204,6 +204,7 @@ func _build_form() -> void:
 	var context := _context()
 	_map = MAP_PICKER.new()
 	_map.picked.connect(func(_id: String) -> void: _summarise())
+	_map.pictured.connect(_on_map_pictured)
 	STYLE.card_body(_form.main).add_child(_map)
 	_build_game(context)
 
@@ -435,6 +436,12 @@ func _summarise() -> void:
 	_summary_detail.visible = _summary_detail.text != "" and _status.text == ""
 	_summary.visible = _form.use_main or not _modes.is_empty()
 	_clear.visible = _map.selected() != "" and not _busy and not needs_map
+
+
+## The footer's picture was asked for with the grid's and may arrive after it was drawn.
+func _on_map_pictured(id: String) -> void:
+	if _summary_picture != null and id == _map.selected():
+		_summary_picture.texture = _map.picture_of(_map.row_of(id))
 
 
 ## What the launcher is doing with the request: a line under the map, and how far a download is (0..1, below 0 unknown).

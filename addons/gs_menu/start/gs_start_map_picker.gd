@@ -5,6 +5,8 @@ extends VBoxContainer
 ## `downloaded` (absent means it is in the build). Only the cards in view exist, so 1000 maps cost what 30 do.
 
 signal picked(id: String)
+## [method picture_of] gave the colour card for [param id] and its picture is here now.
+signal pictured(id: String)
 
 const STYLE := preload("gs_start_style.gd")
 const PICKER := preload("../ui/gs_menu_picker.gd")
@@ -185,6 +187,7 @@ func picture_of(row: Dictionary) -> Texture2D:
 			item["banner"] = row["image"]
 		var found := PICKER.picture_texture(item)
 		if found == null:
+			_ask(id)
 			return MAPS.generated_banner(id)
 		_pictures[id] = found
 	return _pictures[id]
@@ -348,10 +351,14 @@ func _fill(c: Card, row: Dictionary) -> void:
 	c.badge.visible = not bool(row.get("downloaded", true))
 	c.set_chosen(id == _selected)
 	c.picture.texture = picture_of(row)
-	if id != "" and not _pictures.has(id) and picture_fn.is_valid() and not _asking.has(id):
-		_asking[id] = true
-		_wanted.append(id)
-		_fetch_next.call_deferred()
+
+
+func _ask(id: String) -> void:
+	if id == "" or not picture_fn.is_valid() or _asking.has(id):
+		return
+	_asking[id] = true
+	_wanted.append(id)
+	_fetch_next.call_deferred()
 
 
 func _fetch_next() -> void:
@@ -372,6 +379,7 @@ func _fetch(id: String) -> void:
 		for c: Card in _cards.values():
 			if c.id == id:
 				c.picture.texture = got
+		pictured.emit(id)
 	# Deferred: a picture that is there at once would otherwise nest one call per map.
 	_fetch_next.call_deferred()
 

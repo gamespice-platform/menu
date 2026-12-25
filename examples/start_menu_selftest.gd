@@ -36,6 +36,7 @@ func _run() -> void:
 		_test_workshop_rule()
 		_test_markdown()
 		await _test_menu()
+		await _test_map_picture()
 		await _test_match()
 		await _test_back_and_focus()
 	print("\n%d passed, %d failed" % [_passed, _failed])
@@ -301,6 +302,33 @@ func _test_back_and_focus() -> void:
 	holder.queue_free()
 	for frame in 6:
 		await get_tree().process_frame
+
+
+## A picture that comes late (a download) reaches the footer's thumbnail, not only the map's card.
+func _test_map_picture() -> void:
+	var holder := Control.new()
+	holder.size = Vector2(1152, 648)
+	add_child(holder)
+	var menu: Control = (load(START + "gs_start_menu.gd") as GDScript).new()
+	var late := ImageTexture.create_from_image(Image.create_empty(32, 18, false, Image.FORMAT_RGB8))
+	var tree := get_tree()
+	menu.call(&"setup", {"game_id": "demo", "game_name": "Demo", "api_base": "http://127.0.0.1:9", "is_web": false,
+		"maps": [{"id": "one", "name": "One"}],
+		"map_picture": func(_row: Dictionary) -> Texture2D:
+			for frame in 10:
+				await tree.process_frame
+			return late})
+	holder.add_child(menu)
+	menu.call(&"open_page", "play")
+	var play: Control = menu.call(&"_view", "play")
+	var _was := await _settled(play)
+	(play.get(&"_map") as Node).call(&"select", "one")
+	play.call(&"_summarise")
+	for frame in 30:
+		await tree.process_frame
+	_check((play.get(&"_summary_picture") as TextureRect).texture == late, "the footer shows a map picture that arrives late")
+	holder.queue_free()
+	await tree.process_frame
 
 
 ## Waits for the page's slide to end; false when it has not after 3 s.

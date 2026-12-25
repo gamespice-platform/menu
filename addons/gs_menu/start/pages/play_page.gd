@@ -4,7 +4,8 @@ extends Control
 ## Optional context keys: default_port, default_web_port, max_players, modes (the default first; one is shown as a fixed line),
 ## map_picture (row -> Texture2D, may await), option_changed ((key, value), for an option with `reloads`). on_shown args: mode ("solo"|"host"), map, game_mode.
 ## A play option may add `modes` (the game modes it means something in) and `only` ("solo" or "host").
-## A mode is {id, name, detail} and may add `only`, `set` ({option key: value} sent with it) and `needs_map` (it has no default map).
+## A game with no maps whose modes carry an `image` picks its mode from picture cards instead of a drop-down.
+## A mode is {id, name, detail} and may add `image`, `only`, `set` ({option key: value} sent with it) and `needs_map` (it has no default map).
 
 const STYLE := preload("../gs_start_style.gd")
 const MAP_PICKER := preload("../gs_start_map_picker.gd")
@@ -42,6 +43,8 @@ var _game_mode: OptionButton = null
 var _mode_rows: VBoxContainer = null
 ## The modes on offer now, and what they were built from.
 var _modes: Array = []
+## The picture cards are the modes: the game has no maps and its modes have pictures.
+var _mode_cards := false
 var _modes_shape := 0
 var _max_players: SpinBox = null
 var _mode_text: Label = null
@@ -139,7 +142,7 @@ func options() -> Dictionary:
 			changed.append(key)
 	return {
 		"mode": "host" if host else "solo",
-		"map": _map.selected(),
+		"map": "" if _mode_cards else _map.selected(),
 		"game_mode": _chosen_mode(),
 		"bind_ip": _bind.text.strip_edges() if host else "127.0.0.1",
 		"port": int(_port.value) if host else 0,
@@ -203,7 +206,7 @@ func _mode_card(title: String, body: String, mode: String, group: ButtonGroup) -
 func _build_form() -> void:
 	var context := _context()
 	_map = MAP_PICKER.new()
-	_map.picked.connect(func(_id: String) -> void: _summarise())
+	_map.picked.connect(_on_card_picked)
 	_map.pictured.connect(_on_map_pictured)
 	STYLE.card_body(_form.main).add_child(_map)
 	_build_game(context)
@@ -367,13 +370,40 @@ func _build_footer() -> Control:
 
 func _fill_maps() -> void:
 	var context := _context()
-	var maps: Array = context.get("maps", [])
 	_map.picture_fn = context.get("map_picture", Callable())
-	_map.set_rows(maps, context.get("modes", []))
 	_map.set_note(str(context.get("maps_note", "")))
-	_form.use_main = not maps.is_empty()
 	_fill_modes()
+	_fill_cards()
 	_mode_picked()
+
+
+## What the picture cards offer: the maps, or for a game without any, its pictured modes.
+func _fill_cards() -> void:
+	var context := _context()
+	var maps: Array = context.get("maps", [])
+	_mode_cards = maps.is_empty() and _modes.size() > 1 and _modes.any(
+			func(entry: Dictionary) -> bool: return str(entry.get("image", "")) != "")
+	_map.offer_default = not _mode_cards
+	_map.noun = "mode" if _mode_cards else "map"
+	if _mode_cards:
+		_map.set_rows(_modes.map(func(entry: Dictionary) -> Dictionary: return {"id": str(entry.get("id", "")),
+				"name": str(entry.get("name", "")), "detail": str(entry.get("detail", "")),
+				"image": entry.get("image", "")}))
+	else:
+		_map.set_rows(maps, context.get("modes", []))
+	if _game_mode != null:
+		(_mode_rows.get_child(0) as Control).visible = not _mode_cards
+	_form.use_main = _mode_cards or not maps.is_empty()
+
+
+func _on_card_picked(id: String) -> void:
+	if _mode_cards and _game_mode != null and id != "" and id != _chosen_mode():
+		for i in _game_mode.item_count:
+			if str(_game_mode.get_item_metadata(i)) == id:
+				_game_mode.select(i)
+		_mode_picked()
+	else:
+		_summarise()
 
 
 func _chosen_mode() -> String:
@@ -393,8 +423,10 @@ func _mode_entry() -> Dictionary:
 func _mode_picked() -> void:
 	var entry := _mode_entry()
 	_mode_text.text = str(entry.get("detail", ""))
-	_mode_text.visible = _mode_text.text != ""
+	_mode_text.visible = _mode_text.text != "" and not _mode_cards
 	_map.set_mode(_chosen_mode(), bool(entry.get("needs_map", false)))
+	if _mode_cards and _map.selected() != _chosen_mode():
+		_map.select(_chosen_mode())
 	_offer_options()
 	_summarise()
 
@@ -423,7 +455,7 @@ func _summarise() -> void:
 	_summary_picture.texture = _map.picture_of(row)
 	_summary_picture.visible = _form.use_main
 	var words := PackedStringArray()
-	if not _modes.is_empty():
+	if not _modes.is_empty() and not _mode_cards:
 		words.append(str(_mode_entry().get("name", "")))
 	if str(row.get("detail", "")) != "" and _map.selected() != "":
 		words.append(str(row["detail"]))
@@ -435,7 +467,7 @@ func _summarise() -> void:
 	_summary_detail.text = "  |  ".join(words)
 	_summary_detail.visible = _summary_detail.text != "" and _status.text == ""
 	_summary.visible = _form.use_main or not _modes.is_empty()
-	_clear.visible = _map.selected() != "" and not _busy and not needs_map
+	_clear.visible = _map.selected() != "" and not _busy and not needs_map and not _mode_cards
 
 
 ## The footer's picture was asked for with the grid's and may arrive after it was drawn.
@@ -465,7 +497,7 @@ func set_busy(on: bool) -> void:
 	if _start == null:
 		return
 	_start.disabled = on
-	_clear.visible = not on and _map.selected() != "" and not bool(_mode_entry().get("needs_map", false))
+	_clear.visible = not on and _map.selected() != "" and not bool(_mode_entry().get("needs_map", false)) and not _mode_cards
 	if not on:
 		_progress.visible = false
 
@@ -520,6 +552,8 @@ func _set_mode(mode: String) -> void:
 	_network.visible = _mode == "host"
 	_start.text = "Start server" if _mode == "host" else "Start"
 	_fill_modes()
+	if _mode_cards:
+		_fill_cards()
 	_mode_picked()
 	_fit()
 

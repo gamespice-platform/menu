@@ -27,6 +27,14 @@ var picture_fn: Callable = Callable()
 ## What the first, empty id is called here.
 var none_name := "Default map"
 var none_detail := "The game picks"
+## False when one row is always chosen, so there is no default card. Set before [method set_rows].
+var offer_default := true
+## What a row is called in the search box and the count. Set before [method set_rows].
+var noun := "map":
+	set(value):
+		noun = value
+		if _search != null:
+			_search.placeholder_text = "Search %ss" % value
 
 var _rows: Array[Dictionary] = []
 var _shown: Array[int] = []
@@ -60,7 +68,7 @@ func _ready() -> void:
 	var bar := HBoxContainer.new()
 	bar.add_theme_constant_override(&"separation", 12)
 	add_child(bar)
-	_search = STYLE.line_edit("Search maps")
+	_search = STYLE.line_edit("Search %ss" % noun)
 	_search.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_search.clear_button_enabled = true
 	_search.text_changed.connect(func(_text: String) -> void: _refilter(true))
@@ -117,7 +125,7 @@ func set_rows(rows: Array, modes: Array = [], kinds: bool = false) -> void:
 			_rows.append(row)
 		elif str(entry) != "":
 			_rows.append({"id": str(entry), "name": str(entry)})
-	if _rows.is_empty() or _rows.all(func(row: Dictionary) -> bool: return str(row["id"]) != ""):
+	if offer_default and _rows.all(func(row: Dictionary) -> bool: return str(row["id"]) != ""):
 		_rows.push_front({"id": ""})
 	for row in _rows:
 		if row["id"] == "":
@@ -328,7 +336,7 @@ func _refilter(to_top: bool) -> void:
 		if words.is_empty() or Array(words).all(func(word: String) -> bool: return text.contains(word)):
 			_shown.append(i)
 	var maps := shown_count()
-	_count.text = "%d map%s" % [maps, "" if maps == 1 else "s"]
+	_count.text = "%d %s%s" % [maps, noun, "" if maps == 1 else "s"]
 	_empty.visible = _shown.is_empty()
 	var focused := ""
 	for at: int in _cards.keys():

@@ -443,7 +443,9 @@ func _reset_advanced() -> void:
 
 func _set_tab(tab: int) -> void:
 	_tab = tab
-	(_tabs.get_child(clampi(tab, 0, 1)) as Button).set_pressed_no_signal(true)
+	# Both of them: without a signal the button group releases nothing.
+	for i in _tabs.get_child_count():
+		(_tabs.get_child(i) as Button).set_pressed_no_signal(i == tab)
 	_show_tab()
 
 

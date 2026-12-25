@@ -324,9 +324,12 @@ func _test_map_picture() -> void:
 				await tree.process_frame
 			return late})
 	holder.add_child(menu)
+	menu.call(&"prepare_page", "play")
+	var built := menu.call(&"page_node", "play") as Control
+	_check(built.is_node_ready() and not built.visible and str(menu.call(&"current_page")) == "", "a page is built ahead, out of sight")
 	menu.call(&"open_page", "play")
 	var play: Control = menu.call(&"_view", "play")
-	var _was := await _settled(play)
+	_check(await _settled(play), "a page built ahead opens")
 	(play.get(&"_map") as Node).call(&"select", "one")
 	play.call(&"_summarise")
 	for frame in 30:
@@ -355,6 +358,8 @@ func _test_advanced_and_console() -> void:
 		var play := menu.call(&"page_node", "play") as Control
 		var tabs := play.find_child("Tabs", true, false) as Control
 		_check(tabs != null and tabs.visible, "a game with an advanced option has the tab")
+		_check(tabs != null and not (tabs.get_child(0) as Button).button_pressed and (tabs.get_child(1) as Button).button_pressed,
+			"only the open tab looks picked")
 		var option := (play.get(&"_options") as Dictionary).get("sv_tickrate") as OptionButton
 		_check(option != null and option.is_visible_in_tree(), "the advanced tab shows its option")
 		if option != null and pass_at == 0:

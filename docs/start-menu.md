@@ -68,6 +68,10 @@ A mode in `start.json` is `{id, name, detail}`, the default first. One mode is s
 
 A map says which modes it hosts with `modes`; without it, a map (a pack's too) whose `map_kind` is a mode's `id` hosts that mode alone, and any other map hosts all.
 
+### First opening
+
+The native launcher builds the play page two frames after the menu draws (`prepare_page`), so the click that opens it does not build it. Map pictures that are there at once are loaded three per frame.
+
 ### Console
 
 With GameSpice Console in the build, the menu has a Console button and answers the console key. A setting is saved in the game's settings document. A value the menu cannot apply yet is stored, and applied when a solo or self-hosted match starts; `stored` lists them and `unset <name>` forgets one.

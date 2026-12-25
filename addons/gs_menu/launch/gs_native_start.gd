@@ -222,6 +222,15 @@ func _show_menu() -> void:
 		context["auth"] = _auth
 	_menu.call(&"setup", context)
 	_update_maps()
+	_prepare_pages()
+
+
+## The play page is built once the menu has drawn: on the click it stalled the opening.
+func _prepare_pages() -> void:
+	for i in 2:
+		await get_tree().process_frame
+	if is_instance_valid(_menu):
+		_menu.call(&"prepare_page", "play")
 
 
 ## The web shell's device-code sign-in: a code here, approved on the site in the player's browser.

@@ -142,6 +142,16 @@ func open_page(id: String, args: Dictionary = {}) -> void:
 	_show(key, args, key != "")
 
 
+## Builds page [param id] out of sight, so that its first opening does not stall a frame.
+func prepare_page(id: String) -> void:
+	if not _built or not _pages.has(id) or (_pages[id].page as Control).get_parent() != null:
+		return
+	var page := _pages[id].page as Control
+	page.visible = false
+	_host.add_child(page)
+	page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+
 func current_page() -> String:
 	return _current
 

@@ -442,7 +442,10 @@ func _fetch(id: String) -> void:
 				if c.id == "":
 					c.picture.texture = picture_of(row_of(""))
 			pictured.emit("")
-	# Deferred: a picture that is there at once would otherwise nest one call per map.
+	# Next frame: pictures that are there at once would otherwise all be decoded in one.
+	await get_tree().process_frame
+	if not is_inside_tree():
+		return
 	_fetch_next.call_deferred()
 
 

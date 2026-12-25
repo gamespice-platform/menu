@@ -13,6 +13,7 @@ const ARG := "--gs_host"
 ## GameSpice Server Query's TMC listing client (`sv_register_tmc`), by path: that addon is optional.
 const REGISTER := "res://addons/gs_server_query/register/gs_tmc_register.gd"
 const BEAT_STALE_SEC := 30
+const PLAYER_SILENCE_SEC := 180.0
 const DATA_DIR := "user://native_host"
 
 var _config_path: String = ""
@@ -57,6 +58,10 @@ static func start(settings: Dictionary) -> Dictionary:
 	# A project run needs its path; an exported executable refuses the flag.
 	if OS.has_feature("editor"):
 		args.append_array(["--path", ProjectSettings.globalize_path("res://")])
+		# Without the export's main-scene override the project opens the game, which never reads the settings.
+		var menu_scene := str(ProjectSettings.get_setting("application/run/main_scene.template", ""))
+		if menu_scene != "":
+			args.append(menu_scene)
 	args.append_array(["--", ARG, ProjectSettings.globalize_path(path)])
 	# A game that reads its first map from the command line has it before its server scene enters.
 	if str(settings.get("map", "")) != "":
@@ -100,6 +105,7 @@ func _process(delta: float) -> void:
 		return
 	_since_check = 0.0
 	if Time.get_unix_time_from_system() - FileAccess.get_modified_time(_beat) > BEAT_STALE_SEC:
+		print("The hosting game stopped answering; the server is stopping.")
 		get_tree().quit()
 
 
@@ -130,6 +136,8 @@ func _boot(settings: Dictionary) -> void:
 	config.set(&"bans_path", DATA_DIR.path_join("bans.cfg"))
 	config.set(&"audit_log_path", DATA_DIR.path_join("audit.log"))
 	config.set(&"hibernate_when_empty", false)
+	# The host's own game builds a big map in one long frame, past the stock minute of silence.
+	config.set(&"client_timeout_sec", PLAYER_SILENCE_SEC)
 	config.set(&"startup_config", "")
 	config.set(&"autoexec_config", "")
 	config.set(&"stdin_console_enabled", false)

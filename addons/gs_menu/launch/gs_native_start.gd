@@ -316,6 +316,8 @@ func _on_solo(options: Dictionary) -> void:
 		return
 	if not await _prepare(map):
 		return
+	if hosting and not await _fetch_start_map(map):
+		return
 	CHOICE.publish(CHOICE.of(options))
 	if hosting:
 		_host(options, extra)
@@ -355,6 +357,28 @@ func _prepare(map: String) -> bool:
 	var error := got.get(&"error") as Object
 	_say("That map could not be downloaded: %s" % (str(error.get(&"message")) if error != null else "unknown error"))
 	return false
+
+
+## A map the game downloads itself is fetched before the server starts, by the `maps_script`'s static
+## `fetch_start_map(id, host, progress) -> String` (the reason it failed, or ""). Without it the server
+## would open on its default map while this one downloads, and stay there if the download failed.
+func _fetch_start_map(map: String) -> bool:
+	var path := str(_data.get("maps_script", ""))
+	var delivered := _rows().any(func(row: Dictionary) -> bool:
+		return str(row["id"]) == map and str(row.get("delivery", "")) == "game")
+	if not delivered or not ResourceLoader.exists(path):
+		return true
+	var script := load(path) as GDScript
+	if not script.get_script_method_list().any(func(method: Dictionary) -> bool: return method["name"] == "fetch_start_map"):
+		return true
+	_starting = true
+	_say("Downloading the map...", "info")
+	var why := str(await script.call(&"fetch_start_map", map, self, _on_progress))
+	_starting = false
+	if not is_inside_tree() or _session != null:
+		return false
+	_say("" if why == "" else "That map could not be downloaded: %s" % why)
+	return why == ""
 
 
 ## What a solo launch leaves on statics and the tree. Static: this scene is gone by then.

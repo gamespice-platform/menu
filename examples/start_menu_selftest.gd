@@ -42,6 +42,7 @@ func _run() -> void:
 		await _test_menu()
 		await _test_map_picture()
 		await _test_match()
+		await _test_host_fetch()
 		await _test_back_and_focus()
 		await _test_advanced_and_console()
 	print("\n%d passed, %d failed" % [_passed, _failed])
@@ -341,6 +342,26 @@ func _test_map_picture() -> void:
 	_check((play.get(&"_summary_picture") as TextureRect).texture == late, "the footer shows a map picture that arrives late")
 	holder.queue_free()
 	await tree.process_frame
+
+
+## Self-Host of a map the game downloads: the server starts only once the map is here.
+func _test_host_fetch() -> void:
+	var probe := GDScript.new()
+	probe.source_code = "extends \"%sgs_native_start.gd\"\nvar hosted: Array = []\nfunc _ready() -> void:\n\tpass\n# gs-menu links no content client, which alone would refuse the map.\nfunc _can_host(_map: String) -> bool:\n\treturn true\nfunc _host(options: Dictionary, _extra: Dictionary) -> void:\n\thosted.append(str(options[\"map\"]))\n" % LAUNCH
+	probe.reload()
+	var start: Control = probe.new()
+	add_child(start)
+	var maps := load("res://examples/start_menu_fetch_maps.gd") as GDScript
+	start.set(&"_data", {"server_scene": "res://s.tscn", "module": "m", "maps_script": maps.resource_path})
+	maps.set(&"asked", [])
+	maps.set(&"why", "no such pack")
+	await start.call(&"_on_solo", {"mode": "host", "map": "far"})
+	_check(start.get(&"hosted") == [], "a map that cannot be downloaded starts no server")
+	maps.set(&"why", "")
+	await start.call(&"_on_solo", {"mode": "host", "map": "far"})
+	_check(start.get(&"hosted") == ["far"], "the server starts once the map is here")
+	_check(maps.get(&"asked") == ["far", "far"], "the game was asked for it each time")
+	start.queue_free()
 
 
 ## Waits for the page's slide to end; false when it has not after 3 s.

@@ -20,7 +20,9 @@ var _game: Node = null
 var _status: Label = null
 var _leave: Button = null
 var _server: Dictionary = {}
-var _since_beat: float = 0.0
+## Beats off the main thread: a big map's load holds a frame longer than the child waits.
+var _beat_thread: Thread = null
+var _beat_stop := Semaphore.new()
 var _over: bool = false
 
 
@@ -34,17 +36,11 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	_stop_server()
-	if _link != null and _link.has_method(&"disconnect_from_server"):
-		_link.call(&"disconnect_from_server", "left")
 	get_tree().set_multiplayer(null, get_path())
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
-func _process(delta: float) -> void:
-	_since_beat += delta
-	if _since_beat >= 2.0 and not _server.is_empty():
-		_since_beat = 0.0
-		HOST.touch(_server["beat"])
+func _process(_delta: float) -> void:
 	# Only while the cursor is free: in a game that captured it, its own menu frees it first.
 	_leave.visible = Input.mouse_mode == Input.MOUSE_MODE_VISIBLE
 
@@ -65,6 +61,8 @@ func host(settings: Dictionary) -> void:
 	if _server.is_empty():
 		_end("The server did not start.")
 		return
+	_beat_thread = Thread.new()
+	var _started := _beat_thread.start(_keep_beating.bind(str(_server["beat"]), _beat_stop))
 	var deadline := Time.get_ticks_msec() + int(HOST_WAIT_SEC * 1000.0)
 	while not FileAccess.file_exists(_server["ready"]):
 		if Time.get_ticks_msec() > deadline or not OS.is_process_running(_server["pid"]):
@@ -112,6 +110,8 @@ func _connect(address: String, password: String, udp: bool) -> void:
 		_link.set(&"transport_preference", "udp")
 	_link.set(&"game_root_ref", ref_script.call(&"of_path", _game.get_path()))
 	add_child(_link)
+	# While it is still in the tree: by the session's `_exit_tree` it has no multiplayer to close.
+	_link.tree_exiting.connect(_disconnect)
 	_link.connect(&"phase_changed", func(_phase: int, text: String) -> void: _status.text = text)
 	_link.connect(&"download_progress",
 			func(fraction: float, text: String) -> void: _status.text = "%s %d%%" % [text, int(fraction * 100.0)])
@@ -122,6 +122,11 @@ func _connect(address: String, password: String, udp: bool) -> void:
 	if not _over and not result.get(&"ok"):
 		var error := result.get(&"error") as Object
 		_end("Could not connect: %s" % (str(error.get(&"message")) if error != null else "unknown error"))
+
+
+func _disconnect() -> void:
+	if _link.has_method(&"disconnect_from_server"):
+		_link.call(&"disconnect_from_server", "left")
 
 
 func _on_spawned() -> void:
@@ -150,7 +155,20 @@ func _end(reason: String) -> void:
 	ended.emit(reason)
 
 
+static func _keep_beating(path: String, stop: Semaphore) -> void:
+	while not stop.try_wait():
+		HOST.touch(path)
+		for _i in 10:
+			if stop.try_wait():
+				return
+			OS.delay_msec(200)
+
+
 func _stop_server() -> void:
+	if _beat_thread != null:
+		_beat_stop.post()
+		_beat_thread.wait_to_finish()
+		_beat_thread = null
 	if not _server.is_empty() and OS.is_process_running(_server["pid"]):
 		var _killed := OS.kill(_server["pid"])
 	_server = {}

@@ -7,7 +7,6 @@ const EVERY_SEC := 0.5
 const GIVE_UP_SEC := 180.0
 
 var _pending: Dictionary = {}
-var _since := 0.0
 var _total := 0.0
 
 
@@ -15,12 +14,16 @@ func setup(values: Dictionary) -> void:
 	_pending = values.duplicate()
 
 
-func _process(delta: float) -> void:
-	_since += delta
-	_total += delta
-	if _since < EVERY_SEC:
-		return
-	_since = 0.0
+func _ready() -> void:
+	var timer := Timer.new()
+	timer.wait_time = EVERY_SEC
+	timer.autostart = true
+	var _err := timer.timeout.connect(_replay)
+	add_child(timer)
+
+
+func _replay() -> void:
+	_total += EVERY_SEC
 	var console: Object = GSRegistry.get_service(&"gs_console")
 	if console != null and console.has_method(&"sources"):
 		for name: String in _pending.keys():

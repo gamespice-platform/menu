@@ -104,6 +104,7 @@ func set_rows(rows: Array, modes: Array = [], kinds: bool = false) -> void:
 	for mode: Dictionary in modes:
 		names[str(mode.get("id", ""))] = str(mode.get("name", mode.get("id", "")))
 	_rows.clear()
+	_pictures.erase("")
 	for entry: Variant in rows:
 		if entry is Dictionary:
 			var row: Dictionary = (entry as Dictionary).duplicate()
@@ -134,6 +135,7 @@ func set_rows(rows: Array, modes: Array = [], kinds: bool = false) -> void:
 func set_mode(mode: String, needs_map: bool = false) -> void:
 	_mode = mode
 	_needs_map = needs_map
+	_pictures.erase("")
 	if _selected != "" and not _hosts(row_of(_selected)):
 		_pick("")
 	if _needs_map and _selected == "":
@@ -181,6 +183,8 @@ func shown_count() -> int:
 ## The picture for [param row] if it is known now, else the colour every client gives that map.
 func picture_of(row: Dictionary) -> Texture2D:
 	var id := str(row.get("id", ""))
+	if id == "" and not row.has("image") and not row.has("banner") and not row.has("thumbnail"):
+		return _none_picture()
 	if not _pictures.has(id):
 		var item := row.duplicate()
 		if row.has("image"):
@@ -191,6 +195,51 @@ func picture_of(row: Dictionary) -> Texture2D:
 			return MAPS.generated_banner(id)
 		_pictures[id] = found
 	return _pictures[id]
+
+
+## The default entry's picture: the maps the game may pick from, up to four of their real pictures in one.
+func _none_picture() -> Texture2D:
+	if _pictures.has(""):
+		return _pictures[""]
+	var found: Array[Texture2D] = []
+	var looked := 0
+	for row in _rows:
+		var id := str(row["id"])
+		if id == "" or not _hosts(row):
+			continue
+		var picture := picture_of(row)
+		if _pictures.has(id):
+			found.append(picture)
+		looked += 1
+		if looked == 4:
+			break
+	if found.is_empty():
+		return MAPS.generated_banner("")
+	var made := _mosaic(found)
+	# Kept once nothing more can arrive for it; until then the next picture makes it again.
+	if found.size() == looked:
+		_pictures[""] = made
+	return made
+
+
+static func _mosaic(pictures: Array[Texture2D]) -> Texture2D:
+	var count := 4 if pictures.size() >= 4 else (2 if pictures.size() >= 2 else 1)
+	if count == 1:
+		return pictures[0]
+	var tile := Vector2i(160, 90) if count == 4 else Vector2i(160, 180)
+	var whole := Image.create_empty(320, 180, false, Image.FORMAT_RGBA8)
+	for i in count:
+		var from := pictures[i].get_image()
+		if from == null or (from.is_compressed() and from.decompress() != OK):
+			return pictures[0]
+		from.convert(Image.FORMAT_RGBA8)
+		# Cropped to the tile's shape first, so nothing is squashed.
+		var shape := Vector2(tile)
+		var cut := Vector2i(shape * minf(from.get_width() / shape.x, from.get_height() / shape.y))
+		var part := from.get_region(Rect2i((from.get_size() - cut) / 2, cut))
+		part.resize(tile.x, tile.y, Image.INTERPOLATE_BILINEAR)
+		whole.blit_rect(part, Rect2i(Vector2i.ZERO, tile), Vector2i((i % 2) * tile.x, int(i / 2.0) * tile.y))
+	return ImageTexture.create_from_image(whole)
 
 
 static func _one_mode(row: Dictionary) -> String:
@@ -380,6 +429,11 @@ func _fetch(id: String) -> void:
 			if c.id == id:
 				c.picture.texture = got
 		pictured.emit(id)
+		if not _pictures.has(""):
+			for c: Card in _cards.values():
+				if c.id == "":
+					c.picture.texture = picture_of(row_of(""))
+			pictured.emit("")
 	# Deferred: a picture that is there at once would otherwise nest one call per map.
 	_fetch_next.call_deferred()
 

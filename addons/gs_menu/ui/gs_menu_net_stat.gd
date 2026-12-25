@@ -101,6 +101,10 @@ func bar_w() -> float:
 ## "pin": packets, "pout": packets, "frame_ms": the slowest frame in it, "rtt": ms or -1}.
 var _buckets: Array[Dictionary] = []
 var _capacity := 96
+## Whether gs-sim, where it is installed, sums and draws the graphs. Off, or without it, the script does.
+var native := true
+# gs-sim's copy of _buckets (GSSimStatGraph), null without the library.
+var _graph: RefCounted = ClassDB.instantiate(&"GSSimStatGraph") if ClassDB.class_exists(&"GSSimStatGraph") else null
 var _meter: Object = null
 var _base_in := PackedInt64Array()
 var _base_out := PackedInt64Array()
@@ -260,6 +264,8 @@ func read_settings(settings: GSSettingsManager) -> int:
 ## Forgets the history. The next bars start from now.
 func reset() -> void:
 	_buckets.clear()
+	if _graph != null:
+		_graph.call(&"clear")
 	_meter = null
 	_fig = {}
 	_bucket_due = 0
@@ -345,7 +351,16 @@ func _push(m: Object) -> void:
 	_buckets.append(b)
 	while _buckets.size() > _capacity:
 		_buckets.pop_front()
+	if _graph != null:
+		_graph.call(&"push", b["in"], b["out"], Vector2i(int(b["pin"]), int(b["pout"])), worst, b["rtt"], bool(b.get("fresh", false)), _capacity)  # perf-lint: allow dynamic_call gs-sim is optional and reached by name, once a bucket
 	_refigure(m)
+
+
+## gs-sim's graphs, or null when the script draws: no library, switched off, or a history it did not see.
+func graph() -> RefCounted:
+	if not native or _graph == null or int(_graph.call(&"size")) != _buckets.size():  # perf-lint: allow dynamic_call gs-sim is optional and reached by name, a few times a bucket
+		return null
+	return _graph
 
 
 func _rebase(m: Object) -> void:
@@ -376,18 +391,8 @@ static func _sum(a: Variant) -> int:
 func _refigure(m: Object) -> void:
 	var window := mini(_buckets.size(), maxi(1, roundi(1.0 / bucket_sec)))
 	var secs := float(window) * bucket_sec
-	var bin := 0
-	var bout := 0
-	var pin := 0
-	var pout := 0
-	var frame_sum := 0.0
-	for i in range(_buckets.size() - window, _buckets.size()):
-		var b: Dictionary = _buckets[i]
-		bin += _sum(b["in"])
-		bout += _sum(b["out"])
-		pin += int(b["pin"])
-		pout += int(b["pout"])
-		frame_sum += float(b["frame_ms"])
+	var kernel := graph()
+	var sums: PackedFloat64Array = kernel.call(&"figures", window, bucket_sec) if kernel != null else _figures(window)  # perf-lint: allow dynamic_call gs-sim is optional and reached by name, once a bucket
 
 	var clock := frames.summary(1.0)
 	var f := {
@@ -399,8 +404,8 @@ func _refigure(m: Object) -> void:
 		"objects": RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME),
 		"primitives": RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME),
 		"pixels_3d": _pixels_3d(),
-		"in_rate": float(bin) / secs, "out_rate": float(bout) / secs,
-		"in_pps": float(pin) / secs, "out_pps": float(pout) / secs,
+		"in_rate": sums[0] / secs, "out_rate": sums[1] / secs,
+		"in_pps": sums[2] / secs, "out_pps": sums[3] / secs,
 	}
 	_refigure_net(f)
 	if m != null:
@@ -419,16 +424,33 @@ func _refigure(m: Object) -> void:
 
 	# The scale is the 90th percentile with headroom, not the peak: one content download is one tall bar and would flatten every other.
 	# Taller bars are clipped and capped brighter ("more than this"). Up at once, down slowly, so the scale does not breathe.
+	_in_scale = _settle(_in_scale, _nice(maxf(sums[4] * 1.6, 1024.0)))
+	_out_scale = _settle(_out_scale, _nice(maxf(sums[5] * 1.6, 512.0)))
+	_rtt_scale = _settle(_rtt_scale, _nice(maxf(sums[6] * 1.2, 50.0)))
+
+
+## Bytes in and out and packets in and out over the last [param window] buckets; over all of them the 90th
+## percentile of the bytes a second in and out, and the highest ping. GSSimStatGraph.figures answers the same.
+func _figures(window: int) -> PackedFloat64Array:
+	var sums := PackedFloat64Array()
+	var _r := sums.resize(7)
 	var ins := PackedFloat32Array()
 	var outs := PackedFloat32Array()
-	var peak_rtt := 0.0
-	for b in _buckets:
-		ins.append(float(_sum(b["in"])) / bucket_sec)
-		outs.append(float(_sum(b["out"])) / bucket_sec)
-		peak_rtt = maxf(peak_rtt, float(b["rtt"]))
-	_in_scale = _settle(_in_scale, _nice(maxf(_percentile(ins, 0.9) * 1.6, 1024.0)))
-	_out_scale = _settle(_out_scale, _nice(maxf(_percentile(outs, 0.9) * 1.6, 512.0)))
-	_rtt_scale = _settle(_rtt_scale, _nice(maxf(peak_rtt * 1.2, 50.0)))
+	var from := _buckets.size() - window
+	for i in _buckets.size():
+		var arrived := _sum(_buckets[i]["in"])
+		var departed := _sum(_buckets[i]["out"])
+		if i >= from:
+			sums[0] += float(arrived)
+			sums[1] += float(departed)
+			sums[2] += float(_buckets[i]["pin"])
+			sums[3] += float(_buckets[i]["pout"])
+		ins.append(float(arrived) / bucket_sec)
+		outs.append(float(departed) / bucket_sec)
+		sums[6] = maxf(sums[6], float(_buckets[i]["rtt"]))
+	sums[4] = _percentile(ins, 0.9)
+	sums[5] = _percentile(outs, 0.9)
+	return sums
 
 
 ## The prediction's cost over the last second, from the manager's running totals.

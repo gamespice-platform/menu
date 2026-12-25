@@ -4,6 +4,8 @@ extends "res://examples/menu_selftest_keys.gd"
 ## CHECKS is the guard the section counter cannot be: a script error aborts that test, not the run, and only the total notices checks that never ran.
 const SECTIONS := 46
 const CHECKS := 702
+## More of them with gs-sim installed (NetStatChecks._native).
+const NATIVE_CHECKS := 6
 
 
 func _ready() -> void:
@@ -68,8 +70,9 @@ func _run() -> void:
 		get_tree().quit(1)
 		return
 
-	if CHECKS > 0 and _passed + _failed != CHECKS:
-		_line("ERROR: %d checks ran, %d expected. A section aborted part-way." % [_passed + _failed, CHECKS])
+	var expected := CHECKS + (NATIVE_CHECKS if ClassDB.class_exists(&"GSSimStatGraph") else 0)
+	if CHECKS > 0 and _passed + _failed != expected:
+		_line("ERROR: %d checks ran, %d expected. A section aborted part-way." % [_passed + _failed, expected])
 		get_tree().quit(1)
 		return
 

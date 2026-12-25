@@ -177,10 +177,26 @@ static func _meter(host: Selftest, ns: GSMenuNetStat) -> void:
 	var last: Dictionary = ns._buckets[ns._buckets.size() - 1]
 	host._check((last["in"] as PackedInt64Array)[1] == 4096 and (last["in"] as PackedInt64Array)[0] == 512,
 		"and each bar keeps its channels apart")
+	_native(host, ns)
 
 	ns.source = func() -> Object: return null
 	ns._push(null)
 	host._check(not bool(ns.describe()["connected"]), "with no meter it says so, not a flat line")
+
+
+## With gs-sim installed its graphs hold the same history and read the same figures from it as the script.
+static func _native(host: Selftest, ns: GSMenuNetStat) -> void:
+	if not ClassDB.class_exists(&"GSSimStatGraph"):
+		return
+	host._check(ns.graph() != null, "with gs-sim its graphs are drawn")
+	for window: int in [1, 7, 20]:
+		host._check(ns.graph().call(&"figures", window, ns.bucket_sec) == ns._figures(window), "and its figures over %d bars are the script's" % window)
+	ns.native = false
+	host._check(ns.graph() == null, "switched off, the script draws them")
+	ns.native = true
+	var held: Dictionary = ns._buckets.pop_back()
+	host._check(ns.graph() == null, "and so it does for a history gs-sim did not see")
+	ns._buckets.append(held)
 
 
 static func _frame_clock(host: Selftest, ns: GSMenuNetStat) -> void:

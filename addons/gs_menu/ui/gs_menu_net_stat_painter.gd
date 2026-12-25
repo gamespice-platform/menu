@@ -16,6 +16,9 @@ var _plate: StyleBoxFlat = null
 var _channels: Array[Color] = []
 var _one: Array[Color] = []
 var _parts: Array[Color] = []
+# _parts and a frame's grades (good, fair, poor), as gs-sim takes them.
+var _part_bands := PackedColorArray()
+var _grades := PackedColorArray()
 var _accent := Color.WHITE
 var _rule := Color.WHITE
 var _rule_faint := Color.WHITE
@@ -60,6 +63,8 @@ func _build(p: GSMenuPalette) -> void:
 	var light := p.hud_plate.get_luminance() > 0.5
 	for k in PART_COLOURS.size():
 		_parts.append(p.color(PART_NAMES[k], PART_COLOURS[k].darkened(0.45) if light else PART_COLOURS[k]))
+	_part_bands = PackedColorArray(_parts)
+	_grades = PackedColorArray([p.hud_ahead, p.hud_highlight, p.hud_behind])
 
 
 func _header() -> void:
@@ -130,6 +135,11 @@ func _frame(rect: Rect2, title: String, scale: String, scale_colour: Color) -> v
 func _bars(rect: Rect2, key: String, scale: float, colours: Array[Color], alpha: float) -> void:
 	var solid := ns.style == &"solid"
 	var text := ns._palette().hud_text
+	var graph := ns.graph()
+	if graph != null:
+		var packed := PackedColorArray(colours)
+		graph.call(&"channels", ns.get_canvas_item(), key == "out", rect, ns.bar_w(), ns.BAR_W + ns.BAR_GAP, scale, ns.bucket_sec, packed, alpha, text, not solid)  # perf-lint: allow dynamic_call gs-sim is optional and reached by name, once a bucket
+		return
 	for i in ns._buckets.size():
 		var chans: PackedInt64Array = ns._buckets[i][key]
 		var x := _bar_x(rect, i)
@@ -161,9 +171,14 @@ func _draw_arrivals(rect: Rect2) -> void:
 ## next to a low line read as a 200 ms ping while the readout said far less.
 func _draw_ping(rect: Rect2) -> void:
 	var p := ns._palette()
+	var now := float(ns._fig.get("rtt", -1.0))
+	var colour := _ping_colour(now)
 	var points := PackedVector2Array()
 	var samples := PackedVector2Array()
-	for i in ns._buckets.size():
+	var graph := ns.graph()
+	if graph != null:
+		points = graph.call(&"ping", ns.get_canvas_item(), rect, ns.bar_w(), ns.BAR_W + ns.BAR_GAP, ns._rtt_scale, colour, ns.style == &"solid")  # perf-lint: allow dynamic_call gs-sim is optional and reached by name, once a bucket
+	for i in ns._buckets.size() if graph == null else 0:
 		var rtt := float(ns._buckets[i]["rtt"])
 		if rtt < 0.0:
 			continue
@@ -171,8 +186,6 @@ func _draw_ping(rect: Rect2) -> void:
 		points.append(at)
 		if bool(ns._buckets[i].get("fresh", false)):
 			samples.append(at)
-	var now := float(ns._fig.get("rtt", -1.0))
-	var colour := _ping_colour(now)
 	var fs := ns._font_size() - 2
 	var lx := rect.position.x - ns.gutter()
 	if rect.size.y >= float(fs) * 4.0 + 8.0:
@@ -182,12 +195,14 @@ func _draw_ping(rect: Rect2) -> void:
 		# Right-aligned against the graph, on the dashed rule it names.
 		ns.draw_string(ns._font(), Vector2(lx, rect.get_center().y + float(fs) * 0.5 - 1.0), "%d ms" % roundi(ns._rtt_scale * 0.5),
 			HORIZONTAL_ALIGNMENT_RIGHT, ns.gutter() - 6.0, fs - 1, Color(colour, 0.7))
-	if ns.style == &"solid":
+	if graph == null and ns.style == &"solid":
 		for at in points:
 			ns.draw_rect(Rect2(at.x - ns.bar_w() * 0.5, at.y, ns.bar_w(), rect.end.y - at.y), Color(colour, 0.28))
 	if points.size() >= 2:
 		ns.draw_polyline(points, Color(p.hud_ink, 0.5), 3.5, true)
 		ns.draw_polyline(points, colour, 1.6, true)
+	if graph != null:
+		graph.call(&"dots", ns.get_canvas_item(), 2.5, colour)  # perf-lint: allow dynamic_call gs-sim is optional and reached by name, once a bucket
 	for at in samples:
 		ns.draw_circle(at, 2.5, colour)
 	if not points.is_empty():
@@ -210,6 +225,10 @@ func _draw_frames(rect: Rect2) -> void:
 		var gy := rect.end.y - guide_ms / top_ms * rect.size.y
 		ns.draw_dashed_line(Vector2(rect.position.x, gy), Vector2(rect.end.x, gy),
 			Color(p.hud_ahead if guide_ms < 20.0 else p.hud_highlight, 0.5), 1.0, 3.0)
+	var graph := ns.graph()
+	if graph != null:
+		graph.call(&"frames", ns.get_canvas_item(), rect, ns.bar_w(), ns.BAR_W + ns.BAR_GAP, _part_bands, _grades)  # perf-lint: allow dynamic_call gs-sim is optional and reached by name, once a bucket
+		return
 	var px := rect.size.y / top_ms
 	for i in ns._buckets.size():
 		var ms := float(ns._buckets[i]["frame_ms"])

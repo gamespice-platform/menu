@@ -76,6 +76,12 @@ static func _leave(host: Selftest, node: FilledSettings) -> void:
 		"Leave is in the stock menu, and solo on a desktop it quits")
 	host._check(node.menu.screen.find_child("Action_help", true, false) != null, "so is Help & commands")
 	node.close()
+	var back := preload("res://addons/gs_menu/launch/gs_native_return.gd")
+	back.arm("res://examples/menu_demo.tscn")
+	node.open()
+	host._check(leave.visible and leave.text == "Back to menu", "solo from the start menu, Leave goes back to it")
+	node.close()
+	back.disarm()
 	var link := FakeLeaveLink.new()
 	host.add_child(link)
 	node.menu.leave_link = link

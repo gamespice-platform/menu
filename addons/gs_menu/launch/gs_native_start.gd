@@ -31,6 +31,7 @@ const CLASSES := preload("gs_native_class.gd")
 const COVER := preload("gs_native_cover.gd")
 const WINDOW_STORE := preload("../runtime/gs_menu_window_store.gd")
 const CHOICE := preload("gs_native_choice.gd")
+const RETURN := preload("gs_native_return.gd")
 const AUTH_CONFIG := "res://client/auth.json"
 
 ## The solo bot count the game is started with; negative leaves the game's own.
@@ -205,6 +206,7 @@ func _tell_page(method: StringName, args: Array) -> void:
 
 
 func _show_menu() -> void:
+	RETURN.disarm()
 	CHOICE.clear()
 	_menu = (load(MENU) as GDScript).new() as Control
 	add_child(_menu)
@@ -311,6 +313,7 @@ func _on_solo(options: Dictionary) -> void:
 	# A game with map packs has its solo host already, and it was told in `_prepare`.
 	if _content == null or _content.get(&"packs") == null:
 		_ask_solo_map(map)
+	RETURN.arm(scene_file_path, _forget_solo)
 	_cover_launch()
 	# Two frames, so it is on screen before the scene change blocks on the game's load. Not
 	# `frame_post_draw`, which a headless run never emits.
@@ -333,6 +336,18 @@ func _prepare(map: String) -> bool:
 	var error := got.get(&"error") as Object
 	_say("That map could not be downloaded: %s" % (str(error.get(&"message")) if error != null else "unknown error"))
 	return false
+
+
+## What a solo launch leaves on statics and the tree. Static: this scene is gone by then.
+static func _forget_solo() -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree.node_added.is_connected(_apply_bots):
+		tree.node_added.disconnect(_apply_bots)
+	_bots = -1
+	var registry := CLASSES.find("GSRegistry")
+	if registry != null and _solo != null:
+		registry.call(&"unregister_instance", &"gs_solo", _solo)
+	_solo = null
 
 
 ## On the root, so it outlives this scene.

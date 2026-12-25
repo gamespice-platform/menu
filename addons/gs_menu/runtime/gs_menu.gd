@@ -5,6 +5,7 @@ extends "gs_menu_toast.gd"
 ## It owns which overlay is open, what Escape does, who has the pointer and the theme, one list in one place. In a browser Escape exits pointer lock and may not arrive, so
 ## [member GSMenuConfig.open_on_pointer_release] opens the menu on a lost lock. Not a pause (see [GSMenuScreen]); [signal overlays_changed] is how a game stops its sampler.
 
+const NATIVE_RETURN := preload("../launch/gs_native_return.gd")
 const CHANNEL := "menu"
 
 ## The menu, or any overlay, opened or the last one closed.
@@ -755,7 +756,7 @@ func _on_action(id: StringName) -> void:
 		leave()
 
 
-## The stock Leave: off the server when connected, the whole program in a solo desktop game.
+## The stock Leave: off the server when connected, else back to the start menu that started this game, else quit.
 ## A page cannot close a browser tab, and a quit there is a frozen canvas, so offline in a
 ## browser it only closes the menu ([method leave_label] hides the button).
 func leave() -> void:
@@ -764,19 +765,23 @@ func leave() -> void:
 	if link != null and _connected(link):
 		link.call(&"disconnect_from_server", "Left the server")
 		return
-	if not GSPlatform.is_web():
-		get_tree().quit()
+	var tree := get_tree()
+	if NATIVE_RETURN.available():
+		NATIVE_RETURN.back(tree)
+	elif not GSPlatform.is_web():
+		tree.quit()
 
 
 ## What the Leave button says right now. With [member leave_on_its_own]: "Leave server"
-## connected, "Quit game" solo on a desktop, nothing (hidden) solo in a browser. Otherwise the
-## config's text, which a game that leaves its own way words itself.
+## connected, "Back to menu" solo from the start menu, "Quit game" solo on a desktop otherwise,
+## nothing (hidden) solo in a browser. Otherwise the config's text, which a game that leaves its
+## own way words itself.
 func leave_label() -> String:
 	if not leave_on_its_own:
 		return config.leave_text
 	if _connected(_leave_link()):
 		return "Leave server"
-	return "" if GSPlatform.is_web() else "Quit game"
+	return "Back to menu" if NATIVE_RETURN.available() else "" if GSPlatform.is_web() else "Quit game"
 
 
 func _refresh_leave() -> void:

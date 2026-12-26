@@ -886,7 +886,7 @@ func _handle_closed(event: InputEvent, escape: bool) -> bool:
 		return false
 	if _is_scoreboard_key(event):
 		if scoreboard != null:
-			scoreboard.open()
+			preload("res://addons/gs_menu/ui/gs_menu_scoreboard_hold.gd").press(scoreboard)
 		return true
 	if escape and open_on_escape:
 		if scoreboard != null:

@@ -30,6 +30,7 @@ static func run(host: Selftest) -> void:
 	board.feed_from(link)
 
 	await _held(host, menu, board, link)
+	_focus_lost(host, menu, board)
 	await _custom(host, board, link)
 	await _hidden(host, menu, board)
 	await _choices(host, menu, board)
@@ -88,6 +89,27 @@ static func _held(host: Selftest, menu: GSMenu, board: GSMenuScoreboard, link: F
 	released.pressed = false
 	host._check(menu.handle_event(released) and not board.is_open(), "letting go of Tab hides it")
 	host._check(link.asked == [true, false], "and stops the server sending")
+
+
+## No release event follows an alt-tab, so the focus notification is all the menu gets.
+static func _focus_lost(host: Selftest, menu: GSMenu, board: GSMenuScoreboard) -> void:
+	for what: int in [Node.NOTIFICATION_APPLICATION_FOCUS_OUT, Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT]:
+		var _d := menu.handle_event(host._key(KEY_TAB))
+		menu.propagate_notification(what)
+		host._check(not board.is_open(), "a held board goes when the window loses focus (%d)" % what)
+
+	board.open()
+	var _again := menu.handle_event(host._key(KEY_TAB))
+	menu.propagate_notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	host._check(board.is_open(), "a board the game put up itself stays")
+	board.close()
+
+	var _k := menu.handle_event(host._key(KEY_TAB))
+	var cursor: Node = board.get(&"_cursor")
+	cursor.add_to_group(&"gs_pointer_modal")
+	menu.propagate_notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	host._check(board.is_open() and board.is_sticky(), "and so does one kept up with a right-click")
+	board.close()
 
 
 static func _custom(host: Selftest, board: GSMenuScoreboard, link: FakeLink) -> void:

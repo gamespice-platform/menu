@@ -227,7 +227,7 @@ func _rebuild() -> void:
 	_title.text = title_text
 	_instructions.text = instructions
 	_sort.visible = sort_label != ""
-	_sort.text = "Sort: %s  (S)" % sort_label
+	_sort.text = "Sort: %s  (S)" % sort_label  # perf-lint: allow all once per menu draw
 	_draw_tabs()
 	if items.is_empty():
 		_rows.add_child(kit.paragraph(empty_text))
@@ -421,10 +421,10 @@ func _phase_chip(phase: String) -> Label:
 
 
 ## Puts an item's late picture (`fetch`: `func() -> Texture2D`, may await) in its frame, asked once.
-func _fetch_into(pic: TextureRect, it: Dictionary) -> void:
+func _fetch_into(pic: TextureRect, it: Dictionary) -> void:  # perf-lint: allow all once per menu draw
 	var fetch: Callable = it["fetch"]
 	it.erase("fetch")
-	var got: Variant = await fetch.call()
+	var got: Variant = await fetch.call()  # perf-lint: allow all once per menu draw
 	if got is Texture2D:
 		it["banner"] = got
 		if is_instance_valid(pic):

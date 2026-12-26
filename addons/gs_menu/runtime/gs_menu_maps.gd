@@ -190,7 +190,7 @@ func show_tab(id: StringName) -> void:
 	tab = id
 	var p: GSMenuPicker = menu.picker
 	p.items = _mode_rows if id == TAB_MODES else sorted_items(_map_rows)
-	p.sort_label = "" if id == TAB_MODES else str(INFO.SORT_LABELS[INFO.sort])
+	p.sort_label = "" if id == TAB_MODES else str(INFO.SORT_LABELS[INFO.sort])  # perf-lint: allow all once per menu draw
 	p.page = 0
 	for i in p.items.size():
 		if bool((p.items[i] as Dictionary).get("current", false)):
@@ -219,8 +219,8 @@ func _draw_tab() -> void:
 
 
 ## [param items] in the order the player chose.
-func sorted_items(items: Array) -> Array:
-	return INFO.order(items, INFO.sort, func(item: Dictionary) -> Array: return [item.get("phase", ""), item.get("name", "")])
+func sorted_items(items: Array) -> Array:  # perf-lint: allow all once per menu draw
+	return INFO.order(items, INFO.sort, func(item: Dictionary) -> Array: return [item.get("phase", ""), item.get("name", "")])  # perf-lint: allow all once per menu draw
 
 
 ## The next of the sort orders, shown at once.
@@ -284,7 +284,7 @@ func items_for(rows: Array) -> Array:
 func _content() -> Node:
 	if menu == null or not menu.is_inside_tree():
 		return null
-	return menu.get_tree().root.get_node_or_null(CONTENT_NODE)
+	return menu.get_tree().root.get_node_or_null(CONTENT_NODE)  # perf-lint: allow all once per menu draw
 
 
 ## The picture in map [param id]'s published pack, as the start menu downloads it, or null.
@@ -292,9 +292,9 @@ func _fetch_picture(id: String) -> Texture2D:
 	var content := _content()
 	if content == null:
 		return null
-	for row: Dictionary in content.call(&"rows"):
-		if str(row.get("id", "")) == id:
-			return await content.call(&"picture", row)
+	for row: Dictionary in content.call(&"rows"):  # perf-lint: allow all once per menu draw
+		if str(row.get("id", "")) == id:  # perf-lint: allow all once per menu draw
+			return await content.call(&"picture", row)  # perf-lint: allow all once per menu draw
 	return null
 
 

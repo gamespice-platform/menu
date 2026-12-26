@@ -51,6 +51,8 @@ const LEFT_TO_THE_GAME: Array[StringName] = [
 ## Nodes in this group with `set_hands_fov_at_4_3(horizontal)` get `viewmodel_fov`, now and
 ## when they are added (zee-gs-weapons' `ZeeViewModel` joins it itself).
 const VIEW_MODEL_GROUP := &"gs_view_model"
+## GameSpice Sim's filter of the nodes entering the tree, found by name; without it every node is asked.
+const WATCH_CLASS := &"GSSimTreeWatch"
 
 ## The registry name a client publishes its own player's voice under (GameSpice Voice's
 ## `GSVoiceManager.CLIENT_SERVICE`, as text: GameSpice Menu does not depend on GameSpice Voice).
@@ -100,6 +102,8 @@ var _cameras: Array[Array] = []
 var _handlers: Dictionary = {}
 var _any: Array[Callable] = []
 var _connected := false
+## The native watch of the tree; null while `node_added` is connected instead.
+var _watch: Object = null
 
 
 ## Connects to the settings and applies every value now.
@@ -110,8 +114,8 @@ func setup() -> GSResult:
 	if not _connected:
 		settings.changed.connect(_on_changed)
 		_connected = true
-		if is_inside_tree() and not get_tree().node_added.is_connected(_on_node_added):
-			get_tree().node_added.connect(_on_node_added)
+		if is_inside_tree():
+			_setup_tree_watch()
 		# The voice is found, not handed over: a game's chat client publishes its manager
 		# and this binds it whichever of the two is built first. A game wires nothing.
 		var bus := GSRegistry.signals()
@@ -125,6 +129,18 @@ func setup() -> GSResult:
 	return GSResult.success(self)
 
 
+## Follows the view models that enter the tree; the native watch asks only for those.
+func _setup_tree_watch() -> void:
+	if _watch != null or get_tree().node_added.is_connected(_on_node_added):
+		return
+	if get_script() == GSMenuApplier and ClassDB.class_exists(WATCH_CLASS):
+		_watch = ClassDB.instantiate(WATCH_CLASS)
+		var none := PackedStringArray()
+		_watch.call(&"watch", get_tree(), none, PackedStringArray([VIEW_MODEL_GROUP]), none, _on_node_added, Callable())
+	else:
+		get_tree().node_added.connect(_on_node_added)
+
+
 func _on_service_registered(service: StringName, instance: Object) -> void:
 	if service == VOICE_SERVICE and instance != null:
 		bind_voice(instance)
@@ -136,6 +152,9 @@ func _exit_tree() -> void:
 	var bus := GSRegistry.signals()
 	if bus.service_registered.is_connected(_on_service_registered):
 		bus.service_registered.disconnect(_on_service_registered)
+	if _watch != null:
+		_watch.call(&"stop")
+		_watch = null
 	if is_inside_tree() and get_tree().node_added.is_connected(_on_node_added):
 		get_tree().node_added.disconnect(_on_node_added)
 	if is_inside_tree() and get_tree().root.size_changed.is_connected(_on_window_resized):
@@ -391,6 +410,7 @@ func _apply_view_models() -> void:
 		get_tree().call_group(VIEW_MODEL_GROUP, &"set_hands_fov_at_4_3", settings.get_float(&"viewmodel_fov", float(GSMenuStock.VIEWMODEL_FOV)))
 
 
+# native-twin: GSSimTreeWatch.watch
 func _on_node_added(node: Node) -> void:
 	if node.is_in_group(VIEW_MODEL_GROUP) and _has(&"viewmodel_fov"):
 		node.call(&"set_hands_fov_at_4_3", settings.get_float(&"viewmodel_fov", float(GSMenuStock.VIEWMODEL_FOV)))

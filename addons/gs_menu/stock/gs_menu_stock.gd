@@ -219,7 +219,9 @@ static func _declare_graphics(schema: GSSettingsSchema) -> void:
 	_add(schema, GSSettingsDef.number(&"brightness", 1.0, 0.5, 1.5, &"video"))
 	_add(schema, GSSettingsDef.boolean(&"dynamic_resolution", false, &"video"))
 	_add(schema, GSSettingsDef.integer(&"target_fps", 60, 30, 240, &"video"))
-	_add(schema, GSSettingsDef.integer(&"texture_quality", 2, 0, 3, &"video"))
+	# 4 is "Very high", between 2 and 3: saved settings and presets hold 3 as "Ultra". An art with
+	# four steps clamps it to 3.
+	_add(schema, GSSettingsDef.integer(&"texture_quality", 2, 0, 4, &"video"))
 	# Off: the game fills the window whatever its shape. On: the design's 16:9 with bars.
 	_add(schema, GSSettingsDef.boolean(&"keep_aspect", false, &"video"))
 	# "1600x900", the windowed size; "" is the project's. The applier also remembers a resize.
@@ -395,7 +397,7 @@ static func video_page(config: GSMenuConfig = null) -> GSMenuPage:
 			[[0, "Off"], [1, "Low"], [2, "Medium"], [3, "High"]]))
 	p.section("Texture quality") \
 		.add(GSMenuRow.select(&"texture_quality", "Texture quality", "Lower is blurrier textures and less video memory.",
-			[[0, "Low"], [1, "Medium"], [2, "High"], [3, "Ultra"]]).shown_when(has_mip_bias)) \
+			[[0, "Low"], [1, "Medium"], [2, "High"], [4, "Very high"], [3, "Ultra"]]).shown_when(has_mip_bias)) \
 		.add(GSMenuRow.select(&"aniso", "Anisotropic filtering", "Keeps floors and walls sharp at a slant.",
 			[[-1, "Automatic"], [0, "Off"], [2, "2x"], [4, "4x"], [8, "8x"], [16, "16x"]]).shown_when(has_aniso)) \
 		.add(GSMenuRow.select(&"aa", "Anti-aliasing", "Smooths jagged edges. Automatic is MSAA 4x on a desktop, FXAA elsewhere.",

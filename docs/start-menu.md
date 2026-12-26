@@ -46,6 +46,8 @@ A game ships `res://credits.json` or `res://game/credits.json`; a content addon 
 
 `gs_native_start.tscn` is a game's exported first scene; its data is `res://game/start.json` (keys in `gs_native_start.gd`).
 
+`--connect <ws://host:port>` (after `--`, with optional `--udp`, `--transport`, `--auth-code`) joins that server with no start menu first; a failed join or leaving opens the menu with the reason.
+
 | Feature | Needs |
 |---|---|
 | Map picker | `maps`, or `maps_script` with `static func start_menu_maps()` returning ids or `{id, name, solo_only}`; a `solo_only` map is downloaded when picked and cannot be hosted. A console-driven server also needs `map_command`. |

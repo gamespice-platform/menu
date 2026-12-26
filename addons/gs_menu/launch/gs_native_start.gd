@@ -21,6 +21,10 @@ extends Control
 ##
 ## The editor keeps `run/main_scene` (only exports have the `template` feature). A web, headless or
 ## dedicated build, and any launch with user args (`-- --bots 4`, `-- --solo`), goes straight in.
+##
+## `-- --connect <address>` (the desktop app's Join) joins that server with no menu shown; `--udp
+## <host:port>`, `--transport auto|udp|ws` and `--auth-code` go with it. A join that fails, or a
+## Leave, opens the menu and says why.
 
 const DATA := "res://game/start.json"
 const BACKGROUND := "res://game/start_background.jpg"
@@ -65,6 +69,13 @@ func _ready() -> void:
 		server.setup(host_config)
 		add_child(server)
 		return
+	var direct := connect_argument(OS.get_cmdline_user_args())
+	if direct != "" and not OS.has_feature("web") and not OS.has_feature("dedicated_server") \
+			and DisplayServer.get_name() != "headless" and ResourceLoader.exists(MENU):
+		_open_menu(false)
+		_restore_window()
+		_join_direct.call_deferred(direct)
+		return
 	if goes_straight_in(OS.has_feature("web"), OS.has_feature("dedicated_server"),
 			DisplayServer.get_name(), OS.get_cmdline_user_args()) or not ResourceLoader.exists(MENU):
 		if not OS.has_feature("web") and not OS.has_feature("dedicated_server") and DisplayServer.get_name() != "headless":
@@ -73,6 +84,18 @@ func _ready() -> void:
 		return
 	_open_menu()
 	_restore_window()
+
+
+## The address after `--connect`, or "".
+static func connect_argument(user_args: PackedStringArray) -> String:
+	return _argument(user_args, "--connect")
+
+
+static func _argument(user_args: PackedStringArray, flag: String) -> String:
+	var index := user_args.find(flag)
+	if index < 0 or index + 1 >= user_args.size() or user_args[index + 1].begins_with("--"):
+		return ""
+	return user_args[index + 1].strip_edges()
 
 
 static func goes_straight_in(web: bool, dedicated: bool, display: String, user_args: PackedStringArray) -> bool:
@@ -127,7 +150,8 @@ static func solo_only(rows: Array, map: String) -> bool:
 			or (str(row.get("delivery", "")) == "game" and not fetches)))
 
 
-func _open_menu() -> void:
+## [param resume] false when the caller restores the sign-in itself.
+func _open_menu(resume: bool = true) -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(DATA))
 	if not data is Dictionary:
@@ -139,8 +163,25 @@ func _open_menu() -> void:
 	_show_menu()
 	# The tree's root takes no children while this scene is entering.
 	_install_content.call_deferred()
-	if _auth != null:
+	if _auth != null and resume:
 		_resume_sign_in()
+
+
+## The menu stays built but hidden while the server is joined: it is where a failed join lands.
+func _join_direct(address: String) -> void:
+	_menu.visible = false
+	_say("Connecting to %s…" % address, "info")
+	var args := OS.get_cmdline_user_args()
+	if _auth != null:
+		var code := _argument(args, "--auth-code")
+		# A closed character set, so a stray value never reaches the backbone.
+		if code.begins_with("tmc_gh_") and code.replace("-", "_").is_valid_ascii_identifier():
+			var redeemed: Object = await _auth.call(&"redeem_handoff", code)
+			if redeemed.get(&"ok"):
+				await _trust_first_party()
+		else:
+			await _resume_sign_in()
+	_open_session().join_address(address, _argument(args, "--udp"), _argument(args, "--transport"))
 
 
 ## The saved window before any game has applied it: a player whose settings are older than the override file.

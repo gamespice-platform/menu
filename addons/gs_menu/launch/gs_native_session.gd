@@ -54,6 +54,11 @@ func join(target: Dictionary) -> void:
 	await _connect(address, str(target.get("password", "")), transport == "udp")
 
 
+## A server the launcher named (`--connect`), with its `--udp` address and `--transport` choice.
+func join_address(address: String, udp_address: String = "", transport: String = "") -> void:
+	await _connect(address, "", false, udp_address, transport)
+
+
 ## A server of this player's own, joined once it answers. [param settings] as [method HOST.start].
 func host(settings: Dictionary) -> void:
 	_status.text = "Starting the server…"
@@ -91,7 +96,8 @@ func host(settings: Dictionary) -> void:
 		_status.text = " ".join(notes)
 
 
-func _connect(address: String, password: String, udp: bool) -> void:
+func _connect(address: String, password: String, udp: bool,
+		udp_address: String = "", transport: String = "") -> void:
 	var link_script := CLASSES.find("GSClientLink")
 	var ref_script := CLASSES.find("GSNodeRef")
 	if link_script == null or ref_script == null:
@@ -108,6 +114,10 @@ func _connect(address: String, password: String, udp: bool) -> void:
 	_link.set(&"player_name", player_name)
 	if udp:
 		_link.set(&"transport_preference", "udp")
+	if udp_address != "":
+		_link.set(&"udp_address", udp_address)
+	if transport in ["auto", "udp", "ws"]:
+		_link.set(&"transport_preference", transport)
 	_link.set(&"game_root_ref", ref_script.call(&"of_path", _game.get_path()))
 	add_child(_link)
 	# While it is still in the tree: by the session's `_exit_tree` it has no multiplayer to close.

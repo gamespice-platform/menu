@@ -26,6 +26,7 @@ extends Control
 ## <host:port>`, `--transport auto|udp|ws` and `--auth-code` go with it. A join that fails, or a
 ## Leave, opens the menu and says why.
 
+const JOIN_FAILED := preload("../start/gs_join_failed.gd")
 const DATA := "res://game/start.json"
 const BACKGROUND := "res://game/start_background.jpg"
 const MENU := "res://addons/gs_menu/start/gs_start_menu.gd"
@@ -45,6 +46,9 @@ static var _bots: int = -1
 ## The solo map choice; the registry holds it for the game to read.
 static var _solo: SoloRequest = null
 
+## The last join asked for, for the panel a failed one puts up.
+var _retry := Callable()
+var _retry_address := ""
 var _menu: Control = null
 var _note: Label = null
 var _data: Dictionary = {}
@@ -181,7 +185,10 @@ func _join_direct(address: String) -> void:
 				await _trust_first_party()
 		else:
 			await _resume_sign_in()
-	_open_session().join_address(address, _argument(args, "--udp"), _argument(args, "--transport"))
+	_retry_address = address
+	_retry = func() -> void:
+		_open_session().join_address(address, _argument(args, "--udp"), _argument(args, "--transport"))
+	_retry.call()
 
 
 ## The saved window before any game has applied it: a player whose settings are older than the override file.
@@ -340,7 +347,9 @@ func _on_device_code(user_code: String, uri: String, _expires_in: int) -> void:
 
 func _on_join(target: Dictionary) -> void:
 	CHOICE.clear()
-	_open_session().join(target)
+	_retry_address = "%s:%d" % [str(target.get("host", "")), int(target.get("port", 0))]
+	_retry = func() -> void: _open_session().join(target)
+	_retry.call()
 
 
 func _on_solo(options: Dictionary) -> void:
@@ -478,6 +487,7 @@ func _host(options: Dictionary, extra: Dictionary) -> void:
 	settings["app"] = str(_data.get("id", ""))
 	if _auth != null:
 		settings["site"] = str((_auth.get(&"config") as Resource).get(&"backbone_url"))
+	_retry = Callable()
 	_open_session().host(settings)
 
 
@@ -505,6 +515,7 @@ func _open_session() -> SESSION:
 func _on_session_ended(reason: String) -> void:
 	if _session == null:
 		return
+	var failed: bool = reason != "" and not _session.get(&"joined") and _retry.is_valid()
 	remove_child(_session)
 	_session.queue_free()
 	_session = null
@@ -512,6 +523,8 @@ func _on_session_ended(reason: String) -> void:
 		_content.call(&"set_solo", true)
 	_show_menu()
 	_say(reason)
+	if failed:
+		JOIN_FAILED.open(self, _retry_address, reason, _retry)
 
 
 func _player_name() -> String:

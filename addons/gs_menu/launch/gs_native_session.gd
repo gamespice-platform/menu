@@ -24,6 +24,8 @@ var _server: Dictionary = {}
 var _beat_thread: Thread = null
 var _beat_stop := Semaphore.new()
 var _over: bool = false
+## The server's game is up: what ends after this is a disconnect, not a failed join.
+var joined: bool = false
 
 
 func _ready() -> void:
@@ -142,6 +144,7 @@ func _disconnect() -> void:
 func _on_spawned() -> void:
 	_status.text = ""
 	if _game.get_child_count() > 0:
+		joined = true
 		return  # The link built the server's pack.
 	if str(_link.get(&"server_content_id")) != "":
 		_end.call_deferred("The server's game could not be loaded.")
@@ -156,6 +159,7 @@ func _on_spawned() -> void:
 		return
 	game.set(&"link", _link)
 	_game.add_child(game)
+	joined = true
 
 
 func _end(reason: String) -> void:

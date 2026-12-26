@@ -7,6 +7,8 @@ extends RefCounted
 
 ## The GSRegistry name GameSpice Profiler publishes itself under.
 const PROFILER_SERVICE := &"gs_profiler"
+## GameSpice Cloud's download-folder control; loaded by path, as GameSpice Cloud is optional.
+const DOWNLOAD_ROW := "res://addons/gs_cloud/ui/gs_cloud_location_row.gd"
 const GROUP_AUDIO := &"audio"
 const GROUP_VIDEO := &"video"
 const GROUP_CONTROLS := &"controls"
@@ -363,7 +365,18 @@ static func general_page() -> GSMenuPage:
 	p.section("Chat") \
 		.add(GSMenuRow.select(&"chat_window", "Chat box", "Auto hides it on a server that already shows chat somewhere else.",
 			[[&"auto", "Auto"], [&"on", "Always"], [&"off", "Never"]]))
+	_add_downloads(p)
 	return p
+
+
+## Where downloaded maps are kept: desktop only, as a browser and a phone have no folder to pick.
+static func _add_downloads(p: GSMenuPage) -> void:
+	if GSPlatform.is_web() or GSPlatform.is_mobile() or not ResourceLoader.exists(DOWNLOAD_ROW):
+		return
+	var script: GDScript = load(DOWNLOAD_ROW)
+	p.section("Downloads") \
+		.add(GSMenuRow.custom("Download folder", "Where downloaded maps and content are kept.",
+			func(kit: Object) -> Control: return script.call(&"build", kit)).only_native().named(&"download_folder"))  # perf-lint: allow dynamic_call menu build, gs-cloud is optional
 
 
 static func video_page(config: GSMenuConfig = null) -> GSMenuPage:

@@ -76,6 +76,8 @@ func _run() -> void:
 	if _args.has("sample"):
 		context["credits"] = _credits()
 		context.merge(_match(), true)
+	if _args.has("loading"):
+		context.merge({"maps": [{"id": "", "name": "Default map"}], "maps_loading": true}, true)
 	if _args.has("real"):
 		context.merge(_real(_args["real"]), true)
 	menu.call(&"setup", context)

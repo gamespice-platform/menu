@@ -41,6 +41,7 @@ var _progress: ProgressBar = null
 var _busy := false
 
 var _map: MAP_PICKER = null
+var _asked_map := ""
 var _game_mode: OptionButton = null
 var _mode_rows: VBoxContainer = null
 ## The modes on offer now, and what they were built from.
@@ -133,6 +134,8 @@ func on_shown(args: Dictionary) -> void:
 				_game_mode.select(i)
 		_mode_picked()
 	if map != "":
+		# A map asked for before the list arrived is chosen when it does.
+		_asked_map = "" if _map.has(map) else map
 		_map.select(map)
 	if args.has("tab"):
 		_set_tab(1 if str(args["tab"]) == "advanced" else 0)
@@ -516,16 +519,21 @@ func _fill_maps() -> void:
 	var context := _context()
 	_map.picture_fn = context.get("map_picture", Callable())
 	_map.set_note(str(context.get("maps_note", "")))
+	_map.set_loading(bool(context.get("maps_loading", false)))
 	_fill_modes()
 	_fill_cards()
 	_mode_picked()
+	if _asked_map != "" and _map.has(_asked_map):
+		_map.select(_asked_map)
+		_asked_map = ""
 
 
 ## What the picture cards offer: the maps, or for a game without any, its pictured modes.
 func _fill_cards() -> void:
 	var context := _context()
 	var maps: Array = context.get("maps", [])
-	_mode_cards = maps.is_empty() and _modes.size() > 1 and _modes.any(
+	var loading := bool(context.get("maps_loading", false))
+	_mode_cards = not loading and maps.is_empty() and _modes.size() > 1 and _modes.any(
 			func(entry: Dictionary) -> bool: return str(entry.get("image", "")) != "")
 	_map.offer_default = not _mode_cards
 	_map.noun = "mode" if _mode_cards else "map"
@@ -538,7 +546,7 @@ func _fill_cards() -> void:
 		_map.set_rows(maps, context.get("modes", []), true)
 	if _game_mode != null:
 		(_mode_rows.get_child(0) as Control).visible = not _mode_cards
-	_form.use_main = _mode_cards or not maps.is_empty()
+	_form.use_main = _mode_cards or loading or not maps.is_empty()
 
 
 func _on_card_picked(id: String) -> void:

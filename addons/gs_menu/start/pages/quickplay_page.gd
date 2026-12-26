@@ -195,7 +195,9 @@ func _fill_maps() -> void:
 			_mode.select(_mode.item_count - 1)
 	_mode_field.visible = _mode.item_count > 2
 	var maps: Array = context.get("maps", [])
-	_split.use_main = not maps.is_empty()
+	var loading := bool(context.get("maps_loading", false))
+	_split.use_main = loading or not maps.is_empty()
+	_map.set_loading(loading)
 	_map.picture_fn = context.get("map_picture", Callable())
 	_map.set_rows(maps, modes, not _mode_field.visible)
 	_map.set_note(str(context.get("maps_note", "")))

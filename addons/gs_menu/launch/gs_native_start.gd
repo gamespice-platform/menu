@@ -58,6 +58,10 @@ var _signing_in: bool = false
 ## gs-game's pack and collection maps; null where nothing can be downloaded.
 var _content: Node = null
 var _starting: bool = false
+## The game's own map rows. A `maps_script` can take seconds to compile and run, so it is read on [member _lister].
+var _own: Array = []
+var _lister: Thread = null
+var _maps_listed := false
 
 
 ## What the web shell's solo service answers, as far as a native build needs it.
@@ -107,12 +111,12 @@ static func goes_straight_in(web: bool, dedicated: bool, display: String, user_a
 
 
 ## The `setup` context for the menu, from a game's [constant DATA].
-static func context_from(data: Dictionary) -> Dictionary:
+static func context_from(data: Dictionary, with_maps: bool = true) -> Dictionary:
 	var context := {
 		"game_id": str(data.get("id", "")),
 		"game_name": str(data.get("name", ProjectSettings.get_setting("application/config/name", "GameSpice"))),
 		"is_web": false,
-		"maps": maps_from(data),
+		"maps": maps_from(data) if with_maps else [],
 		"modes": data.get("modes", []) if CHOICE.supported() else [],
 		"play_options": CHOICE.options_from(data),
 	}
@@ -165,8 +169,7 @@ func _open_menu(resume: bool = true) -> void:
 	_data = data
 	_build_auth()
 	_show_menu()
-	# The tree's root takes no children while this scene is entering.
-	_install_content.call_deferred()
+	_list_maps()
 	if _auth != null and resume:
 		_resume_sign_in()
 
@@ -218,6 +221,44 @@ func _restore_window() -> void:
 		DisplayServer.window_set_position(screen.position + (screen.size - size) / 2)
 
 
+## Reads the game's maps without holding a frame, then adds the downloadable ones. The content client waits for the
+## thread: its scripts loading on the main thread meanwhile would block on the ones the thread is compiling.
+func _list_maps() -> void:
+	if str(_data.get("maps_script", "")) == "":
+		_own = maps_from(_data)
+		_maps_listed = true
+		_update_maps()
+		# The tree's root takes no children while this scene is entering.
+		_install_content.call_deferred()
+		return
+	# The menu is on screen and its play page built before the thread starts.
+	for i in 3:
+		await get_tree().process_frame
+	var began := Time.get_ticks_msec()
+	_lister = Thread.new()
+	_lister.start(maps_from.bind(_data))
+	while _lister != null and _lister.is_alive():
+		await get_tree().process_frame
+	_finish_listing()
+	print("start menu: %d maps listed in %d ms" % [_own.size(), Time.get_ticks_msec() - began])
+	_update_maps()
+	_install_content()
+	if _session != null and _content != null:
+		_content.call(&"set_solo", false)
+
+
+func _finish_listing() -> void:
+	if _lister == null:
+		return
+	_own = _lister.wait_to_finish()
+	_lister = null
+	_maps_listed = true
+
+
+func _exit_tree() -> void:
+	_finish_listing()
+
+
 func _install_content() -> void:
 	if not ResourceLoader.exists(CHOICE.CONTENT):
 		return
@@ -231,14 +272,17 @@ func _install_content() -> void:
 
 ## The maps the menu lists now: the game's own, then the published ones.
 func _rows() -> Array:
-	return CHOICE.merge_rows(maps_from(_data), _content.call(&"rows") if _content != null else [])
+	return CHOICE.merge_rows(_own, _content.call(&"rows") if _content != null else [])
 
 
 func _update_maps() -> void:
-	if _menu == null or _content == null:
+	if _menu == null:
 		return
-	_menu.call(&"update_context", {"maps": _rows(), "map_picture": Callable(_content, &"picture"),
-		"maps_note": str(_content.call(&"note")) if _content.has_method(&"note") else ""})
+	var patch := {"maps": _rows(), "maps_loading": not _maps_listed}
+	if _content != null:
+		patch["map_picture"] = Callable(_content, &"picture")
+		patch["maps_note"] = str(_content.call(&"note")) if _content.has_method(&"note") else ""
+	_menu.call(&"update_context", patch)
 
 
 func _on_progress(fraction: float, text: String) -> void:
@@ -265,7 +309,8 @@ func _show_menu() -> void:
 	_menu.connect(&"join_requested", _on_join)
 	_menu.connect(&"sign_in_requested", _on_sign_in)
 	_menu.connect(&"exit_requested", func() -> void: get_tree().quit())
-	var context := context_from(_data)
+	var context := context_from(_data, false)
+	context["maps_loading"] = not _maps_listed
 	if _auth != null:
 		context["auth"] = _auth
 	_menu.call(&"setup", context)
@@ -390,6 +435,8 @@ func _on_solo(options: Dictionary) -> void:
 	# `frame_post_draw`, which a headless run never emits.
 	await get_tree().process_frame
 	await get_tree().process_frame
+	while _lister != null and _lister.is_alive():
+		await get_tree().process_frame
 	_enter_game()
 
 
@@ -446,7 +493,7 @@ static func _forget_solo() -> void:
 ## On the root, so it outlives this scene.
 func _cover_launch() -> void:
 	var cover := COVER.new()
-	cover.setup(self, str(context_from(_data)["game_name"]))
+	cover.setup(self, str(context_from(_data, false)["game_name"]))
 	get_tree().root.add_child.call_deferred(cover)
 
 

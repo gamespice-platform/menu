@@ -63,6 +63,8 @@ var _pictures := {}
 var _asking := {}
 var _wanted: Array[String] = []
 var _fetching := 0
+var _loading := false
+var _loading_row: HBoxContainer = null
 
 
 func _ready() -> void:
@@ -100,6 +102,14 @@ func _ready() -> void:
 	_filters.add_theme_constant_override(&"h_separation", 8)
 	_filters.add_theme_constant_override(&"v_separation", 8)
 	add_child(_filters)
+	_loading_row = HBoxContainer.new()
+	_loading_row.name = "Loading"
+	_loading_row.add_theme_constant_override(&"separation", 10)
+	_loading_row.add_child(Spinner.new())
+	_loading_row.add_child(STYLE.text("Loading %ss…" % noun, true))
+	(_loading_row.get_child(1) as Label).autowrap_mode = TextServer.AUTOWRAP_OFF
+	_loading_row.visible = _loading
+	add_child(_loading_row)
 	_scroll = STYLE.SCROLL.new()
 	_scroll.name = "Maps"
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -171,6 +181,13 @@ func set_mode(mode: String, needs_map: bool = false) -> void:
 			_pick(first)
 	if is_node_ready():
 		_refilter(false)
+
+
+## A turning arc above the cards while the list is still being read.
+func set_loading(on: bool) -> void:
+	_loading = on
+	if _loading_row != null:
+		_loading_row.visible = on
 
 
 ## A line under the maps, such as why some are missing; "" hides it.
@@ -594,3 +611,23 @@ class Card:
 	func _ignore_mouse(of: Control) -> void:
 		for child in of.find_children("*", "Control", true, false):
 			(child as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+
+class Spinner extends Control:
+	const SIZE := 28.0
+	const TURNS_PER_SEC := 1.0
+
+	var _angle := 0.0
+
+	func _init() -> void:
+		custom_minimum_size = Vector2(SIZE, SIZE)
+		size_flags_vertical = Control.SIZE_SHRINK_CENTER
+
+	func _process(delta: float) -> void:
+		if not is_visible_in_tree():
+			return
+		_angle = fmod(_angle + delta * TAU * TURNS_PER_SEC, TAU)
+		queue_redraw()
+
+	func _draw() -> void:
+		draw_arc(size / 2.0, SIZE * 0.4, _angle, _angle + TAU * 0.7, 32, get_theme_color(&"font_color", &"Label"), 3.0, true)

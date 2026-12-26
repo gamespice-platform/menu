@@ -142,7 +142,8 @@ static func maps() -> Array:
 		# A made-up picture for most maps (a game's would be a path in its pack); one has none,
 		# to show the empty frame a map without a picture keeps.
 		out.append({"id": names[i].to_snake_case(), "name": names[i], "mode": modes[i], "tags": tags,
-			"current": i == 2, "warn": i == 6, "thumbnail": _swatch(i) if i != 4 else ""})
+			"current": i == 2, "warn": i == 6, "thumbnail": _swatch(i) if i != 4 else "",
+			"phase": ["release", "beta", "alpha", "pre-alpha"][i % 4]})
 	return out
 
 

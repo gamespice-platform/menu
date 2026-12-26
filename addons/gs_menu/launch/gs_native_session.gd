@@ -124,7 +124,7 @@ func _connect(address: String, password: String, udp: bool,
 	add_child(_link)
 	# While it is still in the tree: by the session's `_exit_tree` it has no multiplayer to close.
 	_link.tree_exiting.connect(_disconnect)
-	_link.connect(&"phase_changed", func(_phase: int, text: String) -> void: _status.text = text)
+	_link.connect(&"phase_changed", _on_link_phase)
 	_link.connect(&"download_progress",
 			func(fraction: float, text: String) -> void: _status.text = "%s %d%%" % [text, int(fraction * 100.0)])
 	_link.connect(&"spawned", _on_spawned)
@@ -134,6 +134,20 @@ func _connect(address: String, password: String, udp: bool,
 	if not _over and not result.get(&"ok"):
 		var error := result.get(&"error") as Object
 		_end("Could not connect: %s" % (str(error.get(&"message")) if error != null else "unknown error"))
+
+
+func _on_link_phase(phase: int, text: String) -> void:
+	_status.text = text
+	# A failed download or scene leaves the socket up and says nothing more. Deferred: a refusal
+	# disconnects right after it fails, and a transport still connecting has not failed yet.
+	if str(_link.call(&"phase_name", phase)) == "FAILED":
+		_end_if_failed.call_deferred()
+
+
+func _end_if_failed() -> void:
+	if not joined and _link.call(&"is_connected_to_server") \
+			and str(_link.call(&"phase_name", _link.get(&"phase"))) == "FAILED":
+		_end("Could not join: %s" % str((_link.get(&"last_error") as Object).get(&"message")))
 
 
 func _disconnect() -> void:

@@ -398,8 +398,9 @@ func _row(row: int, it: Dictionary) -> Control:
 		d.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		words.add_child(d)
 
-	if str(it.get("phase", "")) != "":
-		line.add_child(_phase_chip(str(it["phase"])))
+	var phase: String = it.get("phase", "")
+	if phase != "":
+		line.add_child(_phase_chip(phase))
 
 	var tags := PackedStringArray()
 	for t in (it.get("tags", []) as Array):

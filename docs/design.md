@@ -126,7 +126,7 @@ A rebind can never make a conflict (it swaps), so the third layer only ever fire
 
 `runtime/gs_menu_map_info.gd` is what the start menu's picker and the M menu both read, by map id (`map:` trimmed), so the two cannot disagree.
 
-- **One picture.** `res://game/map_previews/<id>.webp|jpg|png` first, then the row's own `image`/`banner`/`thumbnail`, then the picture in the map's published pack (GameSpice Game's `GSStartContent`, found by name), then a gradient keyed by the id. A game adds a map picture in one place.
+- **One picture.** `res://game/map_previews/<id>.webp|jpg|png` first, then the row's own `image`/`banner`/`thumbnail`, then the picture in the map's published pack (GameSpice Game's `GSStartContent`, looked up by name), then a gradient keyed by the id. A game adds a map picture in one place.
 - **A phase per map**: `release`, `beta`, `alpha`, `pre-alpha`, for display and sorting only; nothing is hidden or refused. The game's `res://game/map_phases.json` (`{"default": "alpha", "maps": {id: phase}}`) wins; a map it does not name shows its own metadata (`meta.phase` of a `GSMapDef`, a row's `phase`), else the default. No table and no metadata draws no badge. A converted or imported map starts as `alpha`; `release` is the owner's call.
 - **Sorting** is Default order, Most finished or Name: a dropdown in the start menu's search bar, the Sort line (click, or S) in the M menu. The choice is shared while the game runs; "Default map" stays first.
 

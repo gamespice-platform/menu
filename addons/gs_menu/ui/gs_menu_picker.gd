@@ -398,14 +398,8 @@ func _row(row: int, it: Dictionary) -> Control:
 		d.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		words.add_child(d)
 
-	var phase := str(it.get("phase", ""))
-	if phase != "":
-		var chip := kit.label(INFO.label(phase), kit.size_small, INFO.colour(phase), true)
-		chip.name = "Phase"
-		chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		chip.add_theme_stylebox_override(&"normal", kit.box(Color(p.backdrop, 0.55), 5, Color(INFO.colour(phase), 0.6), 1, Vector4(7, 2, 7, 2)))
-		line.add_child(chip)
+	if str(it.get("phase", "")) != "":
+		line.add_child(_phase_chip(str(it["phase"])))
 
 	var tags := PackedStringArray()
 	for t in (it.get("tags", []) as Array):
@@ -414,6 +408,15 @@ func _row(row: int, it: Dictionary) -> Control:
 	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	line.add_child(tag)
 	return button
+
+
+func _phase_chip(phase: String) -> Label:
+	var chip := kit.label(INFO.label(phase), kit.size_small, INFO.colour(phase), true)
+	chip.name = "Phase"
+	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	chip.add_theme_stylebox_override(&"normal", kit.box(Color(kit.palette.backdrop, 0.55), 5, Color(INFO.colour(phase), 0.6), 1, Vector4(7, 2, 7, 2)))
+	return chip
 
 
 ## Puts an item's late picture (`fetch`: `func() -> Texture2D`, may await) in its frame, asked once.

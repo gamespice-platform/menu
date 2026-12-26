@@ -1,10 +1,7 @@
 extends RefCounted
-## What both map choosers (the start menu's grid and the M menu) know about a map from its id: its picture and how
-## finished it is, so the two never disagree. Both are for showing and sorting only; nothing is refused by phase.
-##
-## A game declares its maps' phases in [constant TABLE]: `{"default": "alpha", "maps": {"<id>": "beta"}}`. A map the
-## table does not name shows the phase its own metadata declares (`meta.phase`, a row's `phase`), else the table's
-## default. A game without the table and a map without metadata show no phase.
+## A map's picture and how finished it is, by id: the start menu and the M menu both read them here.
+## [constant TABLE] is `{"default": "alpha", "maps": {"<id>": "beta"}}`; a map it does not name shows its own
+## `meta.phase`, else the default. Phases are for display and sorting only.
 
 const TABLE := "res://game/map_phases.json"
 ## The game's map pictures, `<id>.<type>`: the same files the start menu and the M menu draw.

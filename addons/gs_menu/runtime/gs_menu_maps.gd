@@ -7,7 +7,7 @@ extends RefCounted
 
 const CHANNEL := "menu.maps"
 const INFO := preload("gs_menu_map_info.gd")
-## The start menu's downloader (GameSpice Game), found by name: it can fetch a pack map's picture.
+## The start menu's downloader (GameSpice Game), looked up by name: it can fetch a pack map's picture.
 const CONTENT_NODE := ^"GSStartContent"
 
 ## The notice topic the server answers on, and the command it answers.

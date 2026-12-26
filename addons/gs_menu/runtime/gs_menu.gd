@@ -466,9 +466,8 @@ func open_help(commands: Variant = null, online: Variant = null) -> void:
 	_on_opened()
 
 
-## A list to pick from. See [GSMenuPicker]. [signal picked] says what was chosen, unless
-## [param on_chosen] is given, which then gets it instead. [param close_action] is the key that
-## closes this list (the key that opened it); empty is [member picker_action].
+## A list to pick from ([GSMenuPicker]). [param on_chosen] gets the choice instead of [signal picked].
+## [param close_action] is the key that closes it (the one that opened it); empty is [member picker_action].
 func open_picker(items: Array, title: String = "", close_action: StringName = &"", on_chosen: Callable = Callable()) -> void:
 	if picker == null:
 		return
@@ -476,6 +475,7 @@ func open_picker(items: Array, title: String = "", close_action: StringName = &"
 		screen.visible = false
 	_picker_close = close_action if close_action != &"" else picker_action
 	_picker_chosen = on_chosen
+	picker.sort_label = ""
 	picker.open(items, title)
 	_on_opened()
 

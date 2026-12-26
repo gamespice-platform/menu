@@ -35,9 +35,10 @@ static func forget() -> void:
 	_pictures.clear()
 
 
-## The map id of a chooser row's id: the M menu's rows are `map:<id>`.
+## The map id of a chooser row's id: the M menu's rows are `map:<id>`, and a game whose server calls its maps
+## `<prefix><id>` names that `"prefix"` in the table.
 static func map_id(row_id: String) -> String:
-	return row_id.trim_prefix("map:")
+	return row_id.trim_prefix("map:").trim_prefix(str(_read().get("prefix", "")))
 
 
 ## [param value] as one of [constant PHASES], or "".

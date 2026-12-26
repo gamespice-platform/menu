@@ -429,6 +429,8 @@ func _fetch_into(pic: TextureRect, it: Dictionary) -> void:  # perf-lint: allow 
 		it["banner"] = got
 		if is_instance_valid(pic):
 			pic.texture = got
+		elif visible and items.has(it):
+			_rebuild()
 
 
 func describe() -> Dictionary:

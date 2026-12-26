@@ -141,8 +141,8 @@ func open_rows(rows: Array, allowed: bool, where: String = "", flag: String = ""
 		heading += " — " + where
 	_head = heading
 	_instructions = p.instructions
-	p.sort_label = INFO.SORT_LABELS[INFO.sort]
 	menu.open_picker(sorted_items(items), heading, menu.maps_action, _chosen)
+	p.sort_label = INFO.SORT_LABELS[INFO.sort]
 	_draw_tab()
 
 
@@ -186,13 +186,13 @@ func toggle_tab() -> bool:
 	return true
 
 
-func show_tab(id: StringName) -> void:
+func show_tab(id: StringName, to_current: bool = true) -> void:
 	tab = id
 	var p: GSMenuPicker = menu.picker
 	p.items = _mode_rows if id == TAB_MODES else sorted_items(_map_rows)
 	p.sort_label = "" if id == TAB_MODES else str(INFO.SORT_LABELS[INFO.sort])  # perf-lint: allow all once per menu draw
 	p.page = 0
-	for i in p.items.size():
+	for i in p.items.size() if to_current else 0:
 		if bool((p.items[i] as Dictionary).get("current", false)):
 			p.page = i / GSMenuPicker.PAGE_SIZE
 			break
@@ -226,7 +226,7 @@ func sorted_items(items: Array) -> Array:  # perf-lint: allow all once per menu 
 ## The next of the sort orders, shown at once.
 func cycle_sort() -> void:
 	INFO.sort = INFO.SORTS[(INFO.SORTS.find(INFO.sort) + 1) % INFO.SORTS.size()]
-	show_tab(tab)
+	show_tab(tab, false)
 
 
 ## `--menu-modes-tab=show|hide` after the game's `--` forces the tab on or off.
@@ -272,11 +272,10 @@ func items_for(rows: Array) -> Array:
 			item["banner"] = held
 		elif row.get("banner") != null and str(row.get("banner")) != "":
 			item["banner"] = row["banner"]
-		elif not mode_row and _content() != null:
-			item["banner"] = generated_banner(id)
-			item["fetch"] = _fetch_picture.bind(INFO.map_id(id))
 		elif generated_banners and not item.has("thumbnail"):
 			item["banner"] = generated_banner(id)
+			if not mode_row and _content() != null:
+				item["fetch"] = _fetch_picture.bind(INFO.map_id(id))
 		out.append(item)
 	return out
 

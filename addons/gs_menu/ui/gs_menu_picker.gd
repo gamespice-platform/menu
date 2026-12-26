@@ -13,6 +13,11 @@ signal chosen(id: StringName)
 ## A tab was clicked. The host swaps [member items]; the picker only draws the strip.
 signal tab_clicked(id: StringName)
 
+## The sort line was clicked, or S pressed. The host reorders [member items].
+signal sort_clicked()
+
+const INFO := preload("../runtime/gs_menu_map_info.gd")
+
 ## Rows per page. Seven, so 8 and 9 stay the page keys.
 const PAGE_SIZE := 7
 
@@ -39,6 +44,8 @@ var tabs: Array = []
 var tab: StringName = &""
 ## The key that switches tab, shown beside the strip.
 var tab_key_text: String = ""
+## The order shown, such as "Most finished"; "" draws no sort line.
+var sort_label: String = ""
 ## False on a tab whose pick is a choice kept while the list stays open.
 var pick_closes: bool = true
 
@@ -47,6 +54,7 @@ var _rows: VBoxContainer = null
 var _title: Label = null
 var _tab_strip: HBoxContainer = null
 var _instructions: Label = null
+var _sort: Button = null
 var _footer: Label = null
 var _built := false
 
@@ -117,6 +125,13 @@ func _build() -> void:
 	_instructions = kit.paragraph(instructions)
 	col.add_child(_instructions)
 
+	_sort = kit.secondary_button("")
+	_sort.name = "Sort"
+	_sort.focus_mode = Control.FOCUS_NONE
+	_sort.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_sort.pressed.connect(func() -> void: sort_clicked.emit())
+	col.add_child(_sort)
+
 	_rows = VBoxContainer.new()
 	_rows.name = "Rows"
 	_rows.add_theme_constant_override(&"separation", 4)
@@ -182,6 +197,9 @@ func pick(row: int) -> bool:
 
 ## A number key, from the host's input handler. True when the key was the picker's.
 func key(keycode: Key) -> bool:
+	if keycode == KEY_S and sort_label != "":
+		sort_clicked.emit()
+		return true
 	var digit := -1
 	if keycode >= KEY_0 and keycode <= KEY_9:
 		digit = keycode - KEY_0
@@ -208,6 +226,8 @@ func _rebuild() -> void:
 
 	_title.text = title_text
 	_instructions.text = instructions
+	_sort.visible = sort_label != ""
+	_sort.text = "Sort: %s  (S)" % sort_label
 	_draw_tabs()
 	if items.is_empty():
 		_rows.add_child(kit.paragraph(empty_text))
@@ -355,6 +375,8 @@ func _row(row: int, it: Dictionary) -> Control:
 			pic.clip_contents = true
 			pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			frame.add_child(pic)
+			if it.get("fetch") is Callable:
+				_fetch_into(pic, it)
 		line.add_child(frame)
 
 	var current := bool(it.get("current", false))
@@ -376,6 +398,15 @@ func _row(row: int, it: Dictionary) -> Control:
 		d.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		words.add_child(d)
 
+	var phase := str(it.get("phase", ""))
+	if phase != "":
+		var chip := kit.label(INFO.label(phase), kit.size_small, INFO.colour(phase), true)
+		chip.name = "Phase"
+		chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		chip.add_theme_stylebox_override(&"normal", kit.box(Color(p.backdrop, 0.55), 5, Color(INFO.colour(phase), 0.6), 1, Vector4(7, 2, 7, 2)))
+		line.add_child(chip)
+
 	var tags := PackedStringArray()
 	for t in (it.get("tags", []) as Array):
 		tags.append(str(t))
@@ -383,6 +414,17 @@ func _row(row: int, it: Dictionary) -> Control:
 	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	line.add_child(tag)
 	return button
+
+
+## Puts an item's late picture (`fetch`: `func() -> Texture2D`, may await) in its frame, asked once.
+func _fetch_into(pic: TextureRect, it: Dictionary) -> void:
+	var fetch: Callable = it["fetch"]
+	it.erase("fetch")
+	var got: Variant = await fetch.call()
+	if got is Texture2D:
+		it["banner"] = got
+		if is_instance_valid(pic):
+			pic.texture = got
 
 
 func describe() -> Dictionary:

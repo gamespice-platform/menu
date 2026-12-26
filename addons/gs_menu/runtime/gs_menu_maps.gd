@@ -6,6 +6,9 @@ extends RefCounted
 ## Nothing here names GameSpice Server or GameSpice Vote; a row is `{id, name, mode, detail, thumbnail, current, tags}`.
 
 const CHANNEL := "menu.maps"
+const INFO := preload("gs_menu_map_info.gd")
+## The start menu's downloader (GameSpice Game), found by name: it can fetch a pack map's picture.
+const CONTENT_NODE := ^"GSStartContent"
 
 ## The notice topic the server answers on, and the command it answers.
 const TOPIC := &"map_menu"
@@ -122,6 +125,8 @@ func open_rows(rows: Array, allowed: bool, where: String = "", flag: String = ""
 	p.noun = noun
 	p.pick_closes = true
 	p.footer_extra = Callable()
+	if not p.sort_clicked.is_connected(cycle_sort):
+		p.sort_clicked.connect(cycle_sort)
 	var key: String = menu.bindings.key_for(menu.maps_action) if menu.bindings != null and not menu.bindings.row_for_action(menu.maps_action).is_empty() \
 		else GSInputBinding.describe_action(menu.maps_action)
 	var heading := title
@@ -136,7 +141,8 @@ func open_rows(rows: Array, allowed: bool, where: String = "", flag: String = ""
 		heading += " — " + where
 	_head = heading
 	_instructions = p.instructions
-	menu.open_picker(items, heading, menu.maps_action, _chosen)
+	p.sort_label = INFO.SORT_LABELS[INFO.sort]
+	menu.open_picker(sorted_items(items), heading, menu.maps_action, _chosen)
 	_draw_tab()
 
 
@@ -183,7 +189,8 @@ func toggle_tab() -> bool:
 func show_tab(id: StringName) -> void:
 	tab = id
 	var p: GSMenuPicker = menu.picker
-	p.items = _mode_rows if id == TAB_MODES else _map_rows
+	p.items = _mode_rows if id == TAB_MODES else sorted_items(_map_rows)
+	p.sort_label = "" if id == TAB_MODES else str(INFO.SORT_LABELS[INFO.sort])
 	p.page = 0
 	for i in p.items.size():
 		if bool((p.items[i] as Dictionary).get("current", false)):
@@ -209,6 +216,17 @@ func _draw_tab() -> void:
 	p.tab_key_text = GSInputBinding.describe_action(menu.modes_action)
 	p.instructions = _instructions if tab == TAB_MAPS else tr("Pick a game mode. It applies with the next map you choose.") if not apply_mode_now else tr("Pick a game mode; it changes on this map now.")
 	p._rebuild()
+
+
+## [param items] in the order the player chose.
+func sorted_items(items: Array) -> Array:
+	return INFO.order(items, INFO.sort, func(item: Dictionary) -> Array: return [item.get("phase", ""), item.get("name", "")])
+
+
+## The next of the sort orders, shown at once.
+func cycle_sort() -> void:
+	INFO.sort = INFO.SORTS[(INFO.SORTS.find(INFO.sort) + 1) % INFO.SORTS.size()]
+	show_tab(tab)
 
 
 ## `--menu-modes-tab=show|hide` after the game's `--` forces the tab on or off.
@@ -242,14 +260,42 @@ func items_for(rows: Array) -> Array:
 			detail = extra if detail == "" else "%s  ·  %s" % [detail, extra]
 		var item := {"id": id, "name": str(row.get("name", id)), "tags": tags, "current": current, "detail": detail,
 			"warn": bool(row.get("warn", false))}
+		var mode_row := _is_mode(row)
+		var phase := "" if mode_row else INFO.phase_of(id, row.get("phase", ""))
+		if phase != "":
+			item["phase"] = phase
+		var held: Texture2D = null if mode_row else INFO.picture(id)
 		if row.get("thumbnail") != null and str(row.get("thumbnail")) != "":
 			item["thumbnail"] = row["thumbnail"]
-		if row.get("banner") != null and str(row.get("banner")) != "":
+		# The game's own picture first: it is the one the start menu draws.
+		if held != null:
+			item["banner"] = held
+		elif row.get("banner") != null and str(row.get("banner")) != "":
 			item["banner"] = row["banner"]
+		elif not mode_row and _content() != null:
+			item["banner"] = generated_banner(id)
+			item["fetch"] = _fetch_picture.bind(INFO.map_id(id))
 		elif generated_banners and not item.has("thumbnail"):
 			item["banner"] = generated_banner(id)
 		out.append(item)
 	return out
+
+
+func _content() -> Node:
+	if menu == null or not menu.is_inside_tree():
+		return null
+	return menu.get_tree().root.get_node_or_null(CONTENT_NODE)
+
+
+## The picture in map [param id]'s published pack, as the start menu downloads it, or null.
+func _fetch_picture(id: String) -> Texture2D:
+	var content := _content()
+	if content == null:
+		return null
+	for row: Dictionary in content.call(&"rows"):
+		if str(row.get("id", "")) == id:
+			return await content.call(&"picture", row)
+	return null
 
 
 ## A wide gradient keyed by [param id]: the same map is the same colour in every game and on every client.

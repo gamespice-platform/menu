@@ -617,6 +617,8 @@ func _summarise() -> void:
 	var words := PackedStringArray()
 	if not _modes.is_empty() and not _mode_cards:
 		words.append(str(_mode_entry().get("name", "")))
+	if str(row.get("phase", "")) != "" and _map.selected() != "":
+		words.append(MAP_PICKER.INFO.label(str(row["phase"])))
 	if str(row.get("detail", "")) != "" and _map.selected() != "":
 		words.append(str(row["detail"]))
 	if not bool(row.get("downloaded", true)):

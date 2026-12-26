@@ -53,3 +53,5 @@ What each `GSMenuApi.LEVEL` added; the rule for bumping is on `GSAddonApi`.
 31: Console's layout as palette tokens `header_bar`, `dense`, `mono`, `corner`; `GSMenuKit.header_bar()`, `dense()`, `corner()`, `body_size()`, `card_pad_x()`; `GSMenuKit.surface_box()`, `GSMenuNetStat.add_chip()`.
 32: `GSMenuScoreboard.players` (`GSMenuScoreboardPlayers`: `profile_requested`, `action_chosen`, `add_row_action`, `remove_row_action`, `actions_for`, `run_action`, `open_menu`, `row_at`, `viewer_user_id`), `GSMenuScoreboard.release()`, `GSMenuScoreboardActions`, `GSMenuScoreboardProbe.run(board, tree)`.
 33: a loadout filed with `GSMenuLoadout.remember_as` follows the signed-in player's account (needs gs-settings 3 and gs-auth 9; without them it stays on the machine); `remembered_at()`, `adopt_remembered(picks, stamp)`.
+
+34: map pictures and phases shared by both choosers: `gs_menu_map_info.gd` (`phase_of`, `picture`, `order`, `sort`, `game/map_phases.json`), `GSMenuMaps.cycle_sort()`, `GSMenuPicker.sort_label` and `sort_clicked`; a picker item may carry `phase` and `fetch`.

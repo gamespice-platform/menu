@@ -11,6 +11,7 @@ signal pictured(id: String)
 const STYLE := preload("gs_start_style.gd")
 const PICKER := preload("../ui/gs_menu_picker.gd")
 const MAPS := preload("../runtime/gs_menu_maps.gd")
+const INFO := preload("../runtime/gs_menu_map_info.gd")
 
 const GAP := 12.0
 const CARD_WIDTH := 176.0
@@ -48,6 +49,7 @@ var _group := ""
 var _search: LineEdit = null
 var _filters: HFlowContainer = null
 var _count: Label = null
+var _sorter: OptionButton = null
 var _scroll: ScrollContainer = null
 var _canvas: Control = null
 var _empty: Label = null
@@ -78,6 +80,18 @@ func _ready() -> void:
 		if not _shown.is_empty():
 			_pick(str(_rows[_shown[0]]["id"])))
 	bar.add_child(_search)
+	var orders: Array = []
+	for value in INFO.SORTS:
+		orders.append({"value": value, "label": INFO.SORT_LABELS[value]})
+	_sorter = STYLE.option(orders, INFO.sort)
+	_sorter.name = "Sort"
+	_sorter.custom_minimum_size.x = 170.0
+	_sorter.tooltip_text = "Sort %ss" % noun
+	_sorter.visible = false
+	_sorter.item_selected.connect(func(at: int) -> void:
+		INFO.sort = INFO.SORTS[at]
+		_refilter(true))
+	bar.add_child(_sorter)
 	_count = STYLE.text("", true)
 	_count.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_count.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -122,6 +136,9 @@ func set_rows(rows: Array, modes: Array = [], kinds: bool = false) -> void:
 			var kind := str(row.get("map_kind", ""))
 			if not row.has("modes") and names.has(kind):
 				row["modes"] = [kind]
+			# Modes listed as cards are not maps, and have no phase.
+			if noun == "map":
+				row["phase"] = INFO.phase_of(str(row["id"]), row.get("phase", ""))
 			if kinds and str(row.get("group", "")) == "" and _one_mode(row) != "":
 				row["group"] = str(names.get(_one_mode(row), ""))
 			_rows.append(row)
@@ -199,7 +216,10 @@ func picture_of(row: Dictionary) -> Texture2D:
 		var item := row.duplicate()
 		if row.has("image"):
 			item["banner"] = row["image"]
-		var found := PICKER.picture_texture(item)
+		# The game's own picture first: it is the one the M menu draws.
+		var found := INFO.picture(id)
+		if found == null:
+			found = PICKER.picture_texture(item)
 		if found == null:
 			_ask(id)
 			return MAPS.generated_banner(id)
@@ -341,9 +361,16 @@ func _refilter(to_top: bool) -> void:
 				continue
 		elif _group != "" and str(row.get("group", "")) != _group:
 			continue
-		var text := ("%s %s %s %s" % [row["id"], row.get("name", ""), row.get("detail", ""), row.get("group", "")]).to_lower().replace("_", " ").replace("-", " ")
+		var text := ("%s %s %s %s %s" % [row["id"], row.get("name", ""), row.get("detail", ""), row.get("group", ""), row.get("phase", "")]).to_lower().replace("_", " ").replace("-", " ")
 		if words.is_empty() or Array(words).all(func(word: String) -> bool: return text.contains(word)):
 			_shown.append(i)
+	# The default card stays first whatever the order.
+	var lead: Array = _shown.filter(func(i: int) -> bool: return _rows[i]["id"] == "")
+	var rest: Array = _shown.filter(func(i: int) -> bool: return _rows[i]["id"] != "")
+	_shown.assign(lead + INFO.order(rest, INFO.sort, func(i: int) -> Array:
+		return [_rows[i].get("phase", ""), _rows[i].get("name", _rows[i]["id"])]))
+	_sorter.visible = noun == "map" and _rows.size() > 2
+	_sorter.select(INFO.SORTS.find(INFO.sort))
 	var maps := shown_count()
 	_count.text = "%d %s%s" % [maps, noun, "" if maps == 1 else "s"]
 	_empty.visible = _shown.is_empty()
@@ -416,6 +443,7 @@ func _fill(c: Card, row: Dictionary) -> void:
 	c.tooltip_text = c.title.text
 	c.badge.visible = not bool(row.get("downloaded", true))
 	c.set_chosen(id == _selected)
+	c.set_phase(str(row.get("phase", "")))
 	c.picture.texture = picture_of(row)
 
 
@@ -486,6 +514,7 @@ class Card:
 	var detail: Label = null
 	var badge: Label = null
 	var tick: Label = null
+	var phase: Label = null
 
 	func build() -> void:
 		var p := STYLE.palette()
@@ -525,7 +554,23 @@ class Card:
 		badge.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 		tick = _tag("Selected", p.accent, Color(0.03, 0.05, 0.06))
 		tick.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT, Control.PRESET_MODE_MINSIZE, 10)
+		phase = _tag("", Color(0, 0, 0, 0.78), p.text)
+		phase.name = "Phase"
+		phase.visible = false
 		_ignore_mouse(self)
+
+	## The phase chip, at the picture's lower left.
+	func set_phase(value: String) -> void:
+		phase.visible = value != ""
+		if value == "":
+			return
+		phase.text = INFO.label(value)
+		phase.add_theme_color_override(&"font_color", INFO.colour(value))
+		phase.reset_size()
+		phase.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 10)
+		phase.offset_top -= CAPTION - 4.0
+		phase.offset_bottom -= CAPTION - 4.0
+		phase.grow_vertical = Control.GROW_DIRECTION_BEGIN
 
 	func set_chosen(on: bool) -> void:
 		set_pressed_no_signal(on)

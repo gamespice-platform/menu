@@ -55,3 +55,5 @@ What each `GSMenuApi.LEVEL` added; the rule for bumping is on `GSAddonApi`.
 33: a loadout filed with `GSMenuLoadout.remember_as` follows the signed-in player's account (needs gs-settings 3 and gs-auth 9; without them it stays on the machine); `remembered_at()`, `adopt_remembered(picks, stamp)`.
 
 34: map pictures and phases shared by both choosers: `gs_menu_map_info.gd` (`phase_of`, `picture`, `order`, `sort`, `game/map_phases.json`), `GSMenuMaps.cycle_sort()`, `GSMenuPicker.sort_label` and `sort_clicked`; a picker item may carry `phase` and `fetch`.
+
+35: workshop item settings on the start menu's Workshop page: each pack and each built-in item has On/Off and its declared settings; `ui/gs_item_settings_form.gd` (preloaded by path) is the card other menus share. Needs GameSpice Core API level 73 and GameSpice UI's GSUiForm. The page reads the menu context's `game_slug` (else `game_id`).

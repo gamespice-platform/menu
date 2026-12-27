@@ -8,6 +8,7 @@ const API := preload("../gs_start_api.gd")
 const RULE := preload("../gs_start_workshop_rule.gd")
 const DETAIL := preload("../gs_start_workshop_item.gd")
 const ART := preload("../gs_start_pack_art.gd")
+const SETTINGS := preload("../gs_start_item_settings.gd")
 ## The most the site sends in one answer.
 const FETCH := 100
 const PER_PAGE := 24
@@ -36,6 +37,8 @@ var _status: Label = null
 var _retry: Button = null
 var _empty: Control = null
 var _grid: HFlowContainer = null
+## The items the game ships with, each with its switch and settings.
+var _included: VBoxContainer = null
 var _pager: Control = null
 var _previous: Button = null
 var _next: Button = null
@@ -141,6 +144,9 @@ func _build_browse() -> void:
 	_grid.add_theme_constant_override(&"h_separation", 14)
 	_grid.add_theme_constant_override(&"v_separation", 14)
 	_browse.add_child(_grid)
+	_included = VBoxContainer.new()
+	_included.add_theme_constant_override(&"separation", 14)
+	_browse.add_child(_included)
 
 	var pager := HFlowContainer.new()
 	pager.add_theme_constant_override(&"h_separation", 14)
@@ -255,12 +261,14 @@ func _load() -> void:
 	if game == "":
 		_items.clear()
 		_draw_grid()
+		_draw_included({})
 		STYLE.set_status(_status, "Open the Workshop from a game to see the packs made for it.")
 		return
 	STYLE.set_status(_status, "Loading the Workshop...", "busy")
 	var found: Array[Dictionary] = []
 	var games: Array[Dictionary] = []
 	var page := 1
+	var builtin := {}
 	while true:
 		var res: Dictionary = await API.fetch(self, menu, "workshop/catalog", {"game": game, "page": page, "per": FETCH, "sort": "popular"})
 		if serial != _serial:
@@ -269,12 +277,16 @@ func _load() -> void:
 			_loaded = false
 			_items.clear()
 			_draw_grid()
+			# The game's own items are switched on and off without the site.
+			_draw_included({})
 			STYLE.set_status(_status, str(res["message"]), "error")
 			_retry.visible = true
 			return
 		var data: Dictionary = res["data"]
 		var rows := API.rows_of(data, "items")
 		_read_subscribed(data)
+		if page == 1:
+			builtin = data
 		games = _games_of(data)
 		found.append_array(rows)
 		if rows.is_empty() or found.size() >= API.number_of(data, "total", found.size()):
@@ -285,7 +297,22 @@ func _load() -> void:
 	STYLE.set_status(_status, "")
 	_fill_kinds()
 	_draw_grid()
+	_draw_included(builtin)
 	_empty.visible = _items.is_empty()
+
+
+func _draw_included(data: Dictionary) -> void:
+	for c in _included.get_children():
+		_included.remove_child(c)
+		c.queue_free()
+	if SETTINGS.game_key(menu) == "":
+		return
+	var items := SETTINGS.builtins(data)
+	if items.is_empty():
+		return
+	_included.add_child(STYLE.heading("Included with %s" % _game_name(), 2))
+	for item in items:
+		_included.add_child(SETTINGS.card(self, menu, str(item["title"]), str(item["content_id"]), item.get("settings"), bool(item["default"])))
 
 
 func _read_subscribed(data: Dictionary) -> void:
@@ -546,6 +573,13 @@ func _present(item: Dictionary, credits: Array[Dictionary]) -> void:
 	STYLE.set_status(_detail_status, "")
 	var subscribe := _subscribe_button(API.number_of(item, "id"))
 	DETAIL.fill(_detail, self, menu, item, credits, subscribe, _pictures)
+	var content_id := API.string_of(item, "contentId")
+	var key := SETTINGS.game_key(menu)
+	if content_id != "" and key != "":
+		var card := SETTINGS.card(self, menu, "In %s" % _game_name(), content_id, SETTINGS.settings_of(item, key))
+		_detail.add_child(card)
+		# Under the pack's header, after the status line.
+		_detail.move_child(card, mini(2, _detail.get_child_count() - 1))
 	# Not from a header button or an overlay the player went to while the pack loaded.
 	var held := get_viewport().gui_get_focus_owner() if is_visible_in_tree() else self
 	if held == null or (held != self and is_ancestor_of(held)):

@@ -28,6 +28,14 @@ var rows_fn: Callable = Callable()
 ## `func(id: StringName) -> GSResult` (may await), for solo: change now.
 var change_fn: Callable = Callable()
 
+## `func(rows: Array) -> Array`, connected: the server's list with whatever this client can add to it, such as a
+## hosted solo's maps not downloaded yet.
+var server_rows_fn: Callable = Callable()
+
+## `func(id: StringName) -> GSResult` (may await), connected: runs before a picked map is sent. A failure is said and
+## nothing is sent.
+var before_ask_fn: Callable = Callable()
+
 ## Whether M opens anything. A game whose server is the only judge (no solo world) still
 ## sets this; one with a single map leaves the menu unwired instead.
 var enabled: bool = true
@@ -327,6 +335,11 @@ func _chosen(id: StringName) -> void:
 		with_mode = id
 	var l := _link()
 	if _connected(l):
+		if before_ask_fn.is_valid() and not picked_mode:
+			var ready: Variant = await before_ask_fn.call(id)
+			if ready is GSResult and not (ready as GSResult).ok:
+				_say((ready as GSResult).error.message)
+				return
 		_ask(l, String(id), String(with_mode) if not picked_mode and with_mode != &"" else "")
 		return
 	if not change_fn.is_valid():
@@ -421,6 +434,8 @@ func receive(data: Dictionary) -> void:
 					var md := (m as Dictionary).duplicate()
 					md["kind"] = "mode"
 					rows.append(md)
+		if server_rows_fn.is_valid():
+			rows = server_rows_fn.call(rows)
 		if rows.is_empty():
 			_say("The server has no other map to offer.")
 			return

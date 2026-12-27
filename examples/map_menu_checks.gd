@@ -156,4 +156,28 @@ static func _connected(host: Selftest, node: GSMenuSettings, maps: GSMenuMaps, c
 	link.answer({"maps": [{"id": "dm_yard", "name": "Yard"}], "allowed": false, "flag": "changemap", "vote": false})
 	host._check(not node.menu.picker.is_open() and node.menu.toast_text().contains("'changemap'"),
 		"with no flag and no vote, the refusal is shown and nothing opens")
+
+	# A hosted solo: the client adds the maps it has not downloaded, and fetches one before the server is asked.
+	maps.server_rows_fn = func(rows: Array) -> Array:
+		return rows + [{"id": "dm_packed", "name": "Packed"}]
+	var fetched: Array = []
+	var fail := [false]
+	maps.before_ask_fn = func(id: StringName) -> GSResult:
+		fetched.append(id)
+		return GSResult.fail(GSError.CODE_STATE, "Download failed.") if fail[0] else GSResult.success(id)
+	link.answer({"maps": [{"id": "dm_yard", "name": "Yard"}], "allowed": true, "flag": "generic", "vote": true})
+	await host.get_tree().process_frame
+	host._check(node.menu.picker.items.size() == 2, "a hosted solo lists what it can still download beside the server's maps")
+	var _k7 := node.menu.handle_event(host._key(KEY_2))
+	await host.get_tree().process_frame
+	host._check(fetched == [&"dm_packed"] and link.sent.back() == "/mapmenu dm_packed", "and a pick is fetched before the server is asked")
+	fail[0] = true
+	var asked := link.sent.size()
+	link.answer({"maps": [{"id": "dm_yard", "name": "Yard"}], "allowed": true, "flag": "generic", "vote": true})
+	await host.get_tree().process_frame
+	var _k8 := node.menu.handle_event(host._key(KEY_2))
+	await host.get_tree().process_frame
+	host._check(link.sent.size() == asked and node.menu.toast_text() == "Download failed.", "a failed fetch is said, and nothing is sent")
+	maps.server_rows_fn = Callable()
+	maps.before_ask_fn = Callable()
 	link.queue_free()

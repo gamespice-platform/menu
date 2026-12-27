@@ -264,7 +264,7 @@ func _save() -> void:
 	if _form != null:
 		var now := _form.values()
 		for field in _fields:
-	XX
+			var key: String = field["name"]
 			var value: Variant = GSItemSettings.coerce(field, now.get(key))
 			if value != null and value != field["default"]:
 				values[key] = value

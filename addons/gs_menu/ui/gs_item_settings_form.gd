@@ -40,6 +40,11 @@ static func schema_for(settings: Variant, provides: Variant, item: String) -> Va
 	return (local as Dictionary).get("settings", []) if local is Dictionary else []
 
 
+## The items the game ships with, {content_id, title, default}.
+static func game_items() -> Array:
+	return GSItemSettings.game_items()
+
+
 ## [param options]: settings (the site's answer for this item, or null), provides (the pack's
 ## provides.settings), default_on (bool), text (Callable(key, fallback) -> String),
 ## button (Callable(label) -> Button), path (the device store).
@@ -59,6 +64,7 @@ func setup(for_game: String, for_content: String, options: Dictionary = {}) -> v
 	line.add_theme_constant_override(&"h_separation", 10)
 	add_child(line)
 	_toggle = CheckButton.new()
+	_toggle.custom_minimum_size.y = 44
 	_toggle.text = _say("enabled", "Enabled in this game")
 	_toggle.button_pressed = GSItemSettingsStore.is_enabled(game, content_id, _default_on, _path)
 	_toggle.toggled.connect(func(_on: bool) -> void: _save())
@@ -126,6 +132,9 @@ func _take_account(settings: Variant) -> void:
 	if not settings is Dictionary or not (settings as Dictionary).has("version"):
 		return
 	var row: Dictionary = settings
+	# A saved list can be older than what a sync has since brought to this device.
+	if int(row.get("version", 0)) < int(GSItemSettingsStore.entry(game, content_id, _path)["version"]):
+		return
 	var values: Variant = row.get("values")
 	GSItemSettingsStore.apply_account(game, content_id, values if values is Dictionary else {},
 		row.get("enabled"), int(row.get("version", 0)), _path)

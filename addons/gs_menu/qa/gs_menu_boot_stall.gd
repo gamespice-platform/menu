@@ -22,9 +22,12 @@ var _log: RefCounted = null
 var _menu: Node = null
 var _shot := ""
 var _shot_at := 0
+## The background bar, noted as it enters the tree.
+var _bar: CanvasLayer = null
 
 
 func _ready() -> void:
+	get_tree().node_added.connect(_note_bar)
 	var seed_only := false
 	var trace := false
 	for arg: String in OS.get_cmdline_user_args():
@@ -71,13 +74,17 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	if _shot == "" or Time.get_ticks_msec() < _shot_at:
 		return
-	for bar: Node in get_tree().root.find_children("*", "CanvasLayer", true, false):
-		var script := bar.get_script() as Script
-		if script != null and script.resource_path.ends_with("gs_busy_indicator.gd") and (bar as CanvasLayer).visible:
-			_shot_at = Time.get_ticks_msec() + 1000
-			get_viewport().get_texture().get_image().save_png(_shot)
-			print("SHOT saved")
-			return
+	if not is_instance_valid(_bar) or not _bar.visible:
+		return
+	_shot_at = Time.get_ticks_msec() + 1000
+	get_viewport().get_texture().get_image().save_png(_shot)
+	print("SHOT saved")
+
+
+func _note_bar(node: Node) -> void:
+	var script := node.get_script() as Script
+	if node is CanvasLayer and script != null and script.resource_path.ends_with("gs_busy_indicator.gd"):
+		_bar = node as CanvasLayer
 
 
 func _content() -> Node:

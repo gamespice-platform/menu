@@ -330,6 +330,7 @@ func _draw_joined() -> void:
 	# A redraw since has freed this box.
 	if not is_instance_valid(box):
 		return
+	SETTINGS.claim(menu)
 	var items := SETTINGS.joined(data, key)
 	if items.is_empty():
 		return

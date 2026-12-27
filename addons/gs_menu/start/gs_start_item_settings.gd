@@ -18,6 +18,13 @@ static func game_key(menu: Object) -> String:
 	return FORM.game_key(slug)
 
 
+## The settings kept on this device become the signed-in account's own; another player's are set aside.
+static func claim(menu: Object) -> void:
+	var auth := API.auth_of(menu)
+	if auth != null and auth.has_method(&"account_key"):
+		GSItemSettingsStore.claim(str(auth.call(&"account_key")))
+
+
 ## The items the game ships with: the build's own list, with what the site adds laid over it.
 ## Each is {content_id, title, default, settings}.
 static func builtins(data: Dictionary) -> Array[Dictionary]:
@@ -78,6 +85,7 @@ static func joined(data: Dictionary, key: String) -> Array[Dictionary]:
 ## A card titled [param title] holding the switch and settings of [param content_id]. [param host]
 ## outlives the card: it carries the request that sends a change.
 static func card(host: Node, menu: Object, title: String, content_id: String, settings: Variant, default_on: bool = true) -> PanelContainer:
+	claim(menu)
 	var key := game_key(menu)
 	var out := STYLE.card(title)
 	var form := FORM.new()
@@ -97,6 +105,7 @@ static func push(host: Node, menu: Object, game: String, content_id: String) -> 
 	for attempt in 3:
 		if not API.signed_in(menu):
 			return
+		claim(menu)
 		var mine := GSItemSettingsStore.entry(game, content_id)
 		if not mine["dirty"]:
 			return

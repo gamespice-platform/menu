@@ -6,6 +6,8 @@ extends VBoxContainer
 
 ## A change was saved on the device. Debounced, so dragging a slider sends one request.
 signal changed()
+## A change was just saved on the device: for whatever shows the item's state.
+signal kept()
 
 const PUSH_DELAY := 0.8
 
@@ -199,6 +201,8 @@ func _draw_servers() -> void:
 
 	if not only:
 		return
+	if list.is_empty():
+		_servers_box.add_child(_line(_say("no_servers", "No server is listed, so this is off everywhere, solo too.")))
 	for server: Dictionary in list:
 		var row := HBoxContainer.new()
 		var named: String = server["name"] if server["name"] != "" else server["key"]
@@ -221,6 +225,7 @@ func _keep_servers(only: bool, list: Array) -> void:
 		GSLog.warn("item.settings", "not saved", {"content": content_id, "why": saved.error.message})
 		return
 	_timer.start()
+	kept.emit()
 	# Deferred: the control that asked is one of those rebuilt.
 	_draw_servers.call_deferred()
 
@@ -266,7 +271,12 @@ func _save() -> void:
 		for field in _fields:
 			var key: String = field["name"]
 			var value: Variant = GSItemSettings.coerce(field, now.get(key))
-			if value != null and value != field["default"]:
+			if value == null:
+				continue
+			# A default is not kept, so a later default of the pack's reaches the player.
+			if value == field["default"]:
+				values.erase(key)
+			else:
 				values[key] = value
 	var on: Variant = null if _toggle.button_pressed == _default_on else _toggle.button_pressed
 	if _required:
@@ -288,6 +298,7 @@ func _keep(values: Dictionary, on: Variant) -> void:
 		return
 	_offer_reset()
 	_timer.start()
+	kept.emit()
 
 
 func _offer_reset() -> void:

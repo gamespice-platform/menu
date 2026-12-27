@@ -57,3 +57,5 @@ What each `GSMenuApi.LEVEL` added; the rule for bumping is on `GSAddonApi`.
 34: map pictures and phases shared by both choosers: `gs_menu_map_info.gd` (`phase_of`, `picture`, `order`, `sort`, `game/map_phases.json`), `GSMenuMaps.cycle_sort()`, `GSMenuPicker.sort_label` and `sort_clicked`; a picker item may carry `phase` and `fetch`.
 
 35: workshop item settings on the start menu's Workshop page: each pack and each built-in item has On/Off and its declared settings; `ui/gs_item_settings_form.gd` (preloaded by path) is the card other menus share. Needs GameSpice Core API level 73 and GameSpice UI's GSUiForm. The page reads the menu context's `game_slug` (else `game_id`).
+
+36: item settings on a shared device are the signed-in account's own (the menu's `auth` needs `account_key()`); a field set back to its default is no longer kept; an empty "Only these servers" list says the item is off everywhere; the item form's `kept` signal fires as soon as a change is saved. Needs GameSpice Core API level 74.

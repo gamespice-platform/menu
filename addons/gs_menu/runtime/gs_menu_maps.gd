@@ -336,7 +336,7 @@ func _chosen(id: StringName) -> void:
 	var l := _link()
 	if _connected(l):
 		if before_ask_fn.is_valid() and not picked_mode:
-			var ready: Variant = await before_ask_fn.call(id)
+			var ready: Variant = await before_ask_fn.call(id)  # perf-lint: allow dynamic_call once per menu pick
 			if ready is GSResult and not (ready as GSResult).ok:
 				_say((ready as GSResult).error.message)
 				return
@@ -435,7 +435,7 @@ func receive(data: Dictionary) -> void:
 					md["kind"] = "mode"
 					rows.append(md)
 		if server_rows_fn.is_valid():
-			rows = server_rows_fn.call(rows)
+			rows = server_rows_fn.call(rows)  # perf-lint: allow dynamic_call once per server answer
 		if rows.is_empty():
 			_say("The server has no other map to offer.")
 			return

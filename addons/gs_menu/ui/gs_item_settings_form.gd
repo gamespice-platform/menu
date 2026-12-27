@@ -22,6 +22,10 @@ var _reset: Button = null
 var _open: Button = null
 var _form: GSUiForm = null
 var _timer: Timer = null
+var _server_keys: PackedStringArray = []
+var _server_name: String = ""
+var _required: bool = false
+var _servers_box: VBoxContainer = null
 
 
 ## The key a game's settings are kept under: the last segment of its slug or content id.
@@ -47,7 +51,8 @@ static func game_items() -> Array:
 
 ## [param options]: settings (the site's answer for this item, or null), provides (the pack's
 ## provides.settings), default_on (bool), text (Callable(key, fallback) -> String),
-## button (Callable(label) -> Button), path (the device store).
+## button (Callable(label) -> Button), path (the device store); in an online game server_keys (the
+## server's aliases), server_name and required (the server needs this item, so its switch is locked).
 func setup(for_game: String, for_content: String, options: Dictionary = {}) -> void:
 	game = game_key(for_game)
 	content_id = for_content
@@ -56,6 +61,9 @@ func setup(for_game: String, for_content: String, options: Dictionary = {}) -> v
 	_button = options.get("button", Callable())
 	_path = str(options.get("path", GSItemSettingsStore.PATH))
 	add_theme_constant_override(&"separation", 8)
+	_server_keys = GSItemSettingsStore.server_aliases(options.get("server_keys", PackedStringArray()))
+	_server_name = str(options.get("server_name", ""))
+	_required = bool(options.get("required", false))
 	var settings: Variant = options.get("settings")
 	_fields = _fields_of(schema_for(settings, options.get("provides"), content_id))
 	_take_account(settings)
@@ -68,6 +76,9 @@ func setup(for_game: String, for_content: String, options: Dictionary = {}) -> v
 	_toggle.text = _say("enabled", "Enabled in this game")
 	_toggle.button_pressed = GSItemSettingsStore.is_enabled(game, content_id, _default_on, _path)
 	_toggle.toggled.connect(func(_on: bool) -> void: _save())
+	if _required:
+		_toggle.set_pressed_no_signal(true)
+		_toggle.disabled = true
 	line.add_child(_toggle)
 	if not _fields.is_empty():
 		_open = _make_button(_say("settings", "Settings"))
@@ -78,6 +89,12 @@ func setup(for_game: String, for_content: String, options: Dictionary = {}) -> v
 	_reset.pressed.connect(_reset_all)
 	line.add_child(_reset)
 	_offer_reset()
+
+	if _required:
+		add_child(_line(_say("required", "Required by this server")))
+	_servers_box = VBoxContainer.new()
+	add_child(_servers_box)
+	_draw_servers()
 
 	var note := Label.new()
 	note.text = _say("next_match", "Changes apply at the next match.")
@@ -137,7 +154,75 @@ func _take_account(settings: Variant) -> void:
 		return
 	var values: Variant = row.get("values")
 	GSItemSettingsStore.apply_account(game, content_id, values if values is Dictionary else {},
-		row.get("enabled"), int(row.get("version", 0)), _path)
+		row.get("enabled"), int(row.get("version", 0)), _path, row.get("servers", false))
+
+
+func _line(text: String) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.custom_minimum_size.x = 1.0
+	return label
+
+
+## Which servers the item is on for: all of them, or a list.
+func _draw_servers() -> void:
+	for child in _servers_box.get_children():
+		_servers_box.remove_child(child)
+		child.queue_free()
+	var kept: Variant = GSItemSettingsStore.entry(game, content_id, _path)["servers"]
+	var only: bool = kept != null and kept["mode"] == GSItemSettingsStore.MODE_ONLY
+	var list: Array = kept["list"] if kept != null else []
+
+	var mode := OptionButton.new()
+	mode.name = "ServerMode"
+	mode.custom_minimum_size.y = 44
+	mode.add_item(_say("all_servers", "All servers"))
+	mode.add_item(_say("only_servers", "Only these servers"))
+	mode.select(1 if only else 0)
+	mode.item_selected.connect(func(i: int) -> void: _keep_servers(i == 1, list))
+	_servers_box.add_child(mode)
+
+	if not _server_keys.is_empty() and not _required:
+		var here := CheckButton.new()
+		here.name = "OnThisServer"
+		here.custom_minimum_size.y = 44
+		here.text = _say("this_server", "On for this server")
+		here.button_pressed = GSItemSettingsStore.on_for_server(kept, _server_keys)
+		here.toggled.connect(func(on: bool) -> void:
+			var next := list.filter(func(s: Dictionary) -> bool: return not s["key"] in _server_keys)
+			if on:
+				next.append({"key": _server_keys[0], "name": _server_name, "from_server": false})
+			# Turning it off under "all" leaves a list without this server.
+			_keep_servers(true, next))
+		_servers_box.add_child(here)
+
+	if not only:
+		return
+	for server: Dictionary in list:
+		var row := HBoxContainer.new()
+		var named: String = server["name"] if server["name"] != "" else server["key"]
+		if server["from_server"]:
+			named = _say("added_by", "Added by {server}").replace("{server}", named)
+		var label := _line(named)
+		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(label)
+		var drop := _make_button(_say("remove_server", "Remove"))
+		drop.pressed.connect(func() -> void:
+			_keep_servers(true, list.filter(func(s: Dictionary) -> bool: return s["key"] != server["key"])))
+		row.add_child(drop)
+		_servers_box.add_child(row)
+
+
+func _keep_servers(only: bool, list: Array) -> void:
+	var mode: String = GSItemSettingsStore.MODE_ONLY if only else GSItemSettingsStore.MODE_ALL
+	var saved := GSItemSettingsStore.set_servers(game, content_id, {"mode": mode, "list": list}, _path)
+	if not saved.ok:
+		GSLog.warn("item.settings", "not saved", {"content": content_id, "why": saved.error.message})
+		return
+	_timer.start()
+	# Deferred: the control that asked is one of those rebuilt.
+	_draw_servers.call_deferred()
 
 
 func _values() -> Dictionary:
@@ -184,11 +269,13 @@ func _save() -> void:
 			if value != null and value != field["default"]:
 				values[key] = value
 	var on: Variant = null if _toggle.button_pressed == _default_on else _toggle.button_pressed
+	if _required:
+		on = was["enabled"]
 	_keep(values, on)
 
 
 func _reset_all() -> void:
-	_toggle.set_pressed_no_signal(_default_on)
+	_toggle.set_pressed_no_signal(_default_on or _required)
 	if _form != null:
 		var _set := _form.set_values(GSItemSettings.resolve(_fields))
 	_keep({}, null)

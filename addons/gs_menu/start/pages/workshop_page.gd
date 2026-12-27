@@ -308,11 +308,35 @@ func _draw_included(data: Dictionary) -> void:
 	if SETTINGS.game_key(menu) == "":
 		return
 	var items := SETTINGS.builtins(data)
+	_draw_joined()
 	if items.is_empty():
 		return
 	_included.add_child(STYLE.heading("Included with %s" % _game_name(), 2))
 	for item in items:
 		_included.add_child(SETTINGS.card(self, menu, str(item["title"]), str(item["content_id"]), item.get("settings"), bool(item["default"])))
+
+
+## "From servers", in its own box below the game's items. Works from the device alone; signed in,
+## the account adds names and what other devices recorded.
+func _draw_joined() -> void:
+	var box := VBoxContainer.new()
+	_included.add_child(box)
+	var key := SETTINGS.game_key(menu)
+	var data := {}
+	if API.signed_in(menu):
+		var res: Dictionary = await API.fetch(self, menu, "workshop/mine", {"game": API.context_string(menu, "game_id")})
+		if res["ok"]:
+			data = res["data"]
+	# A redraw since has freed this box.
+	if not is_instance_valid(box):
+		return
+	var items := SETTINGS.joined(data, key)
+	if items.is_empty():
+		return
+	box.add_child(STYLE.heading("From servers", 2))
+	for item in items:
+		box.add_child(SETTINGS.card(self, menu, str(item["title"]), str(item["content_id"]), item["settings"]))
+	_included.move_child(box, -1)
 
 
 func _read_subscribed(data: Dictionary) -> void:

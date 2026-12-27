@@ -52,6 +52,29 @@ static func settings_of(item: Dictionary, key: String) -> Variant:
 	return null
 
 
+## Packs a server added to the Workshop list for this game: {content_id, title, settings}. The
+## device's own entries, named and joined by [param data] (the `workshop/mine` answer, or {}).
+static func joined(data: Dictionary, key: String) -> Array[Dictionary]:
+	var at := {}
+	var all := GSItemSettingsStore.entries(key)
+	for id: String in all:
+		var servers: Variant = (all[id] as Dictionary).get("servers")
+		if servers is Dictionary and (servers["list"] as Array).any(func(s: Dictionary) -> bool: return s["from_server"]):
+			at[id] = {"content_id": id, "title": id, "settings": null}
+	for row in API.rows_of(data, "joined"):
+		var id := API.string_of(row, "contentId")
+		if id == "":
+			continue
+		var settings: Variant = settings_of(row, key)
+		if settings != null or at.has(id):
+			at[id] = {"content_id": id, "title": API.string_of(row, "name"), "settings": settings}
+	for item in GSItemSettings.game_items():
+		at.erase(item["content_id"])
+	var out: Array[Dictionary] = []
+	out.assign(at.values())
+	return out
+
+
 ## A card titled [param title] holding the switch and settings of [param content_id]. [param host]
 ## outlives the card: it carries the request that sends a change.
 static func card(host: Node, menu: Object, title: String, content_id: String, settings: Variant, default_on: bool = true) -> PanelContainer:
@@ -77,12 +100,19 @@ static func push(host: Node, menu: Object, game: String, content_id: String) -> 
 		var mine := GSItemSettingsStore.entry(game, content_id)
 		if not mine["dirty"]:
 			return
-		var res: Dictionary = await API.post(menu, PATH, {
+		var body := {
 			"game": game, "content_id": content_id, "values": mine["values"],
 			"enabled": mine["enabled"], "version": mine["version"],
-		})
+		}
+		if mine["has_servers"]:
+			body["servers"] = mine["servers"]
+		var res: Dictionary = await API.post(menu, PATH, body)
 		if res["ok"]:
 			GSItemSettingsStore.mark_synced(game, content_id, mine, API.number_of(res["data"], "version", mine["version"]))
+			return
+		# Not a Workshop item this account can see (a pack only a server has): kept here, not resent.
+		if str(res).contains("not_found"):
+			GSItemSettingsStore.mark_synced(game, content_id, mine, mine["version"])
 			return
 		if not is_instance_valid(host) or not host.is_inside_tree():
 			return

@@ -247,6 +247,15 @@ func _list_maps() -> void:
 		_content.call(&"set_solo", false)
 
 
+## Starting a match reads the map's row, and loading the game must not race the thread's compile.
+func _await_own_maps() -> void:
+	while _lister != null:
+		await get_tree().process_frame
+	if not _maps_listed:
+		_own = maps_from(_data)
+		_maps_listed = true
+
+
 func _finish_listing() -> void:
 	if _lister == null:
 		return
@@ -400,6 +409,10 @@ func _on_join(target: Dictionary) -> void:
 func _on_solo(options: Dictionary) -> void:
 	if _starting:
 		return
+	if not _maps_listed:
+		_starting = true
+		await _await_own_maps()
+		_starting = false
 	# Console values first, so what was moved on the menu wins.
 	var stored := MEMORY.section(str(_data.get("id", "")), MEMORY.CVARS)
 	var extra := stored.duplicate()
@@ -435,8 +448,6 @@ func _on_solo(options: Dictionary) -> void:
 	# `frame_post_draw`, which a headless run never emits.
 	await get_tree().process_frame
 	await get_tree().process_frame
-	while _lister != null and _lister.is_alive():
-		await get_tree().process_frame
 	_enter_game()
 
 

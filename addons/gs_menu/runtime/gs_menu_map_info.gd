@@ -23,7 +23,7 @@ const SORT_LABELS := {SORT_DEFAULT: "Default order", SORT_PHASE: "Most finished"
 ## Where the table is read from; a test points it elsewhere and calls [method forget].
 static var table_path := TABLE
 ## The order the player last chose, shared by both choosers while the game runs.
-static var sort := SORT_DEFAULT
+static var sort := SORT_PHASE
 
 static var _table: Variant = null
 static var _pictures := {}

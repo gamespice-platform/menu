@@ -384,7 +384,7 @@ func _refilter(to_top: bool) -> void:
 	# The default card stays first whatever the order.
 	var lead: Array = _shown.filter(func(i: int) -> bool: return _rows[i]["id"] == "")
 	var rest: Array = _shown.filter(func(i: int) -> bool: return _rows[i]["id"] != "")
-	_shown.assign(lead + INFO.order(rest, INFO.sort, func(i: int) -> Array:
+	_shown.assign(lead + INFO.order(rest, INFO.sort if noun == "map" else INFO.SORT_DEFAULT, func(i: int) -> Array:
 		return [_rows[i].get("phase", ""), _rows[i].get("name", _rows[i]["id"])]))
 	_sorter.visible = noun == "map" and _rows.size() > 2
 	_sorter.select(INFO.SORTS.find(INFO.sort))

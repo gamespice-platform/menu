@@ -37,6 +37,7 @@ func _run() -> void:
 				_check(ok, "%s%s loads" % [dir.trim_prefix("res://addons/gs_menu/"), file])
 	if all_loaded:
 		await _test_first_layout()
+		_check((load(START.path_join("../runtime/gs_menu_map_info.gd")) as GDScript).get(&"sort") == "phase", "map pickers open sorted by most finished")
 		_test_workshop_rule()
 		_test_markdown()
 		await _test_menu()

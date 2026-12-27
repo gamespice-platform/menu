@@ -159,7 +159,7 @@ static func _connected(host: Selftest, node: GSMenuSettings, maps: GSMenuMaps, c
 
 	# A hosted solo: the client adds the maps it has not downloaded, and fetches one before the server is asked.
 	maps.server_rows_fn = func(rows: Array) -> Array:
-		return rows + [{"id": "dm_packed", "name": "Packed"}]
+		return rows + [{"id": "dm_packed", "name": "Zed Packed"}]
 	var fetched: Array = []
 	var fail := [false]
 	maps.before_ask_fn = func(id: StringName) -> GSResult:

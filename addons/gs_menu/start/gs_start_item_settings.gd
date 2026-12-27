@@ -100,12 +100,9 @@ static func push(host: Node, menu: Object, game: String, content_id: String) -> 
 		var mine := GSItemSettingsStore.entry(game, content_id)
 		if not mine["dirty"]:
 			return
-		var body := {
-			"game": game, "content_id": content_id, "values": mine["values"],
-			"enabled": mine["enabled"], "version": mine["version"],
-		}
-		if mine["has_servers"]:
-			body["servers"] = mine["servers"]
+		var body := {"game": game, "content_id": content_id, "version": mine["version"]}
+		for k: String in mine["touched"]:
+			body[k] = mine[k]
 		var res: Dictionary = await API.post(menu, PATH, body)
 		if res["ok"]:
 			GSItemSettingsStore.mark_synced(game, content_id, mine, API.number_of(res["data"], "version", mine["version"]))

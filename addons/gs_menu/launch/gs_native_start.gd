@@ -40,6 +40,7 @@ const RETURN := preload("gs_native_return.gd")
 const STORED := preload("gs_native_stored.gd")
 const MEMORY := preload("../start/gs_start_memory.gd")
 const AUTH_CONFIG := "res://client/auth.json"
+const STALL_LOG := preload("gs_native_stall_log.gd")
 
 ## The solo bot count the game is started with; negative leaves the game's own.
 static var _bots: int = -1
@@ -69,7 +70,14 @@ class SoloRequest extends RefCounted:
 	var start_map: String = ""
 
 
+## Set before this enters the tree to open the menu whatever the display and arguments (the boot-stall check).
+var force_menu := false
+
+
 func _ready() -> void:
+	if force_menu:
+		_open_menu(false)
+		return
 	var host_config := HOST.config_argument(OS.get_cmdline_user_args())
 	if host_config != "":
 		var server := HOST.new()
@@ -167,8 +175,10 @@ func _open_menu(resume: bool = true) -> void:
 		var res: JSON = load(DATA) as JSON if ResourceLoader.exists(DATA) else null
 		data = res.data if res != null else {}
 	_data = data
+	add_child(STALL_LOG.new())
 	_build_auth()
 	_show_menu()
+	_build_busy_bar()
 	_list_maps()
 	if _auth != null and resume:
 		_resume_sign_in()
@@ -266,6 +276,17 @@ func _finish_listing() -> void:
 
 func _exit_tree() -> void:
 	_finish_listing()
+
+
+## Downloads and mounts running behind the menu show at the bottom right, with their progress (gs-core's indicator).
+func _build_busy_bar() -> void:
+	var kind := CLASSES.find("GSBusyIndicator")
+	if kind == null:
+		return
+	var bar: Node = kind.new()
+	bar.set(&"warning_text", "You can keep using the menu.")
+	add_child(bar)
+	bar.call(&"watch_service", &"gs_cloud_client")
 
 
 func _install_content() -> void:

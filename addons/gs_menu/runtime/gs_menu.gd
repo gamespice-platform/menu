@@ -1069,7 +1069,7 @@ func _on_setting_changed(key: StringName, value: Variant, _why: StringName) -> v
 			var _changed := use_theme(stored_theme())
 		&"hud_scale":
 			_scale_huds()
-		&"show_fps", &"net_stat", &"net_stat_height", &"net_stat_position", &"net_stat_style":
+		&"show_fps", &"net_stat", &"net_stat_height", &"net_stat_position", &"net_stat_style", &"net_stat_graph", &"net_stat_opacity":
 			_apply_net_stat()
 		GSMenuScoreboard.SETTING:
 			if scoreboard != null:

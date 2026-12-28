@@ -202,6 +202,8 @@ net_stat 1    # numbers: frame rate, ping and jitter, in and out, loss
 net_stat 2    # and a graph of what arrives, by channel, with ping drawn across it
 net_stat 3    # and what leaves, where each frame went, prediction, the server's frame
 net_stat 0    # off
+net_stat_graph 0     # the chosen level's numbers without its graphs
+net_stat_opacity 40  # see-through panel, 1-100 percent
 ```
 
 ## gs_menu_picker

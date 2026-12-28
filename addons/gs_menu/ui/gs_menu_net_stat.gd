@@ -29,6 +29,18 @@ var level: int = Level.OFF:
 		_sync_clock()
 		_relayout()
 
+## `net_stat_graph`: whether levels 2 and 3 draw their graphs. Off keeps the level's numbers.
+var graph_shown: bool = true:
+	set(v):
+		graph_shown = v
+		_relayout()
+
+## `net_stat_opacity`: how solid the whole panel is, 1 to 100 percent.
+var opacity: int = 100:
+	set(v):
+		opacity = clampi(v, 1, 100)
+		modulate.a = float(opacity) / 100.0
+
 ## The height of the arrivals graph, in pixels.
 var graph_height: int = 96:
 	set(v):
@@ -244,8 +256,8 @@ func _follow_theme() -> void:
 	restyle(GSMenuKit.new(_themes.named(id)))  # perf-lint: allow alloc only on a theme change
 
 
-## Takes level, height and corner from [param settings], each only where its schema
-## declares it. Returns the level. The one place the three settings are read, for
+## Takes level, look and corner from [param settings], each only where its schema
+## declares it. Returns the level. The one place the settings are read, for
 ## [GSMenu] and [method follow] alike.
 func read_settings(settings: GSSettingsManager) -> int:
 	if settings == null or settings.schema == null or not settings.schema.has(&"net_stat"):
@@ -257,6 +269,10 @@ func read_settings(settings: GSSettingsManager) -> int:
 		corner = StringName(settings.get_string(&"net_stat_position", String(corner)))
 	if settings.schema.has(&"net_stat_style"):
 		style = StringName(settings.get_string(&"net_stat_style", String(style)))
+	if settings.schema.has(&"net_stat_graph"):
+		graph_shown = settings.get_bool(&"net_stat_graph", graph_shown)
+	if settings.schema.has(&"net_stat_opacity"):
+		opacity = settings.get_int(&"net_stat_opacity", opacity)
 	level = settings.get_int(&"net_stat", 0)
 	return level
 
@@ -543,7 +559,8 @@ func _text_lines() -> int:
 		Level.NUMBERS, Level.GRAPH:
 			return 2
 		Level.FULL:
-			return 8
+			# The last row is the graphs' channel legend.
+			return 8 if graph_shown else 7
 	return 0
 
 
@@ -552,9 +569,9 @@ func panel_height() -> float:
 	if level == Level.OFF:
 		return 0.0
 	var h := PAD * 2.0 + _head_h() + float(_text_lines()) * _line_h()
-	if level >= Level.GRAPH:
+	if graph_shown and level >= Level.GRAPH:
 		h += float(graph_height) + GAP + 2.0
-	if level >= Level.FULL:
+	if graph_shown and level >= Level.FULL:
 		h += (STRIP_H + GAP) * 2.0
 	return h
 
@@ -633,7 +650,7 @@ static func _bytes(n: float) -> String:
 
 func describe() -> Dictionary:
 	return {
-		"level": level, "graph_height": graph_height, "corner": String(corner),
+		"level": level, "graph_shown": graph_shown, "opacity": opacity, "graph_height": graph_height, "corner": String(corner),
 		"buckets": _buckets.size(), "capacity": _capacity,
 		"connected": bool(_fig.get("connected", false)),
 		"transport": str(_fig.get("transport", "")),

@@ -64,7 +64,7 @@ const KEYS := {
 	],
 	GROUP_CONTROLS: [&"sensitivity", &"invert_mouse"],
 	GROUP_COMFORT: [&"shake_scale", &"allow_flashes", &"reduce_motion"],
-	GROUP_INTERFACE: [&"ui_theme", &"ui_theme_default_version", &"hud_scale", &"show_fps", &"net_stat", &"net_stat_height", &"net_stat_position", &"net_stat_style", &"scoreboard_hidden"],
+	GROUP_INTERFACE: [&"ui_theme", &"ui_theme_default_version", &"hud_scale", &"show_fps", &"net_stat", &"net_stat_height", &"net_stat_position", &"net_stat_style", &"net_stat_graph", &"net_stat_opacity", &"scoreboard_hidden"],
 	GROUP_CHAT: [&"chat_window"],
 	GROUP_VOICE: [&"voice_mode", &"voice_input_device"],
 	GROUP_VIEWMODEL: [&"viewmodel_fov"],
@@ -232,7 +232,7 @@ static func _declare_graphics(schema: GSSettingsSchema) -> void:
 	_add(schema, GSSettingsDef.text(&"window_size", "", &"video"))
 
 
-## `net_stat`, `net_stat_height` and `net_stat_position` alone, for a game with its own settings and no [GSMenu]
+## The `net_stat` settings alone, for a game with its own settings and no [GSMenu]
 ## (drawn with [method GSMenuNetStat.follow]). net_stat is also the console command, so it is an integer level; DEVICE scope.
 ## [param corner] is the default corner, for a game whose HUD already holds the top right.
 static func declare_net_stat(schema: GSSettingsSchema, corner: StringName = &"") -> GSSettingsSchema:
@@ -245,6 +245,10 @@ static func declare_net_stat(schema: GSSettingsSchema, corner: StringName = &"")
 		.with_description("The corner net_stat is drawn in."))
 	_add(schema, GSSettingsDef.choice(&"net_stat_style", &"solid", GSMenuNetStat.STYLES, &"network")
 		.with_description("How net_stat's graphs are filled: solid areas like the profiler's, or the older gapped bars with a thin ping line."))
+	_add(schema, GSSettingsDef.boolean(&"net_stat_graph", true, &"network")
+		.with_description("Whether net_stat levels 2 and 3 draw their graphs; off keeps the numbers."))
+	_add(schema, GSSettingsDef.integer(&"net_stat_opacity", 100, 1, 100, &"network")
+		.with_description("How solid the net_stat panel is, in percent."))
 	return schema
 
 
@@ -316,6 +320,10 @@ static func advanced_page() -> GSMenuPage:
 		.add(GSMenuRow.select(&"net_stat", "Connection overlay",
 			"What the connection is doing, over the game. The console's net_stat sets the same thing.",
 			[[0, "Off"], [1, "Numbers"], [2, "Numbers and graph"], [3, "Everything"]])) \
+		.add(GSMenuRow.toggle(&"net_stat_graph", "Show graphs", "Off keeps the numbers of the chosen level.")) \
+		.add(GSMenuRow.slider(&"net_stat_opacity", "Overlay opacity", "")
+			.with_range(1, 100, 1)
+			.formatted(func(v: float) -> String: return "%d%%" % roundi(v))) \
 		.add(GSMenuRow.slider(&"net_stat_height", "Graph height", "")
 			.with_range(GSMenuNetStat.MIN_HEIGHT, GSMenuNetStat.MAX_HEIGHT, 8)
 			.formatted(func(v: float) -> String: return "%d px" % roundi(v))) \

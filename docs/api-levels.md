@@ -59,3 +59,5 @@ What each `GSMenuApi.LEVEL` added; the rule for bumping is on `GSAddonApi`.
 35: workshop item settings on the start menu's Workshop page: each pack and each built-in item has On/Off and its declared settings; `ui/gs_item_settings_form.gd` (preloaded by path) is the card other menus share. Needs GameSpice Core API level 73 and GameSpice UI's GSUiForm. The page reads the menu context's `game_slug` (else `game_id`).
 
 36: item settings on a shared device are the signed-in account's own (the menu's `auth` needs `account_key()`); a field set back to its default is no longer kept; an empty "Only these servers" list says the item is off everywhere; the item form's `kept` signal fires as soon as a change is saved. Needs GameSpice Core API level 74.
+
+37: `GSMenuNetStat.graph_shown` and `opacity`; the `net_stat_graph` and `net_stat_opacity` stock settings (declared by `declare_net_stat()`) with their Advanced rows.

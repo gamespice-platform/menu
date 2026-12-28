@@ -77,6 +77,15 @@ static func _settings(host: Selftest, menu: GSMenu, st: GSSettingsManager, ns: G
 		"the corner setting moves it")
 	host._check(ns.style == &"solid" and is_equal_approx(ns.bar_w(), GSMenuNetStat.BAR_W + GSMenuNetStat.BAR_GAP),
 		"the graph style defaults to solid: bars as wide as their step, so they touch")
+	var tall := ns.panel_height()
+	var _off := st.set_value(&"net_stat_graph", false)
+	host._check(ns.level == GSMenuNetStat.Level.FULL and ns.panel_height() < tall - 160.0 and is_equal_approx(ns.size.y, ns.panel_height()),
+		"net_stat_graph off drops the graphs and keeps the level (%.0f px)" % ns.panel_height())
+	var _on := st.set_value(&"net_stat_graph", true)
+	host._check(is_equal_approx(ns.panel_height(), tall), "and back on restores them")
+	var _faint := st.set_value(&"net_stat_opacity", 30)
+	host._check(is_equal_approx(ns.modulate.a, 0.3), "net_stat_opacity fades the whole panel")
+	var _solid := st.set_value(&"net_stat_opacity", 100)
 	var _s := st.set_value(&"net_stat_style", &"line")
 	host._check(ns.style == &"line" and is_equal_approx(ns.bar_w(), GSMenuNetStat.BAR_W), "net_stat_style line brings back the gapped bars")
 	var bad_style := st.set_value(&"net_stat_style", &"mist")

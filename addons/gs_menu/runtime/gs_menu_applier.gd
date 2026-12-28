@@ -34,7 +34,7 @@ const APPLIES: Array[StringName] = [
 	&"graphics_preset", &"keep_aspect", &"window_size",
 ]
 const APPLIED_BY_MENU: Array[StringName] = [
-	&"ui_theme", &"hud_scale", &"show_fps", &"net_stat", &"net_stat_height", &"net_stat_position", &"net_stat_style",
+	&"ui_theme", &"hud_scale", &"show_fps", &"net_stat", &"net_stat_height", &"net_stat_position", &"net_stat_style", &"net_stat_graph", &"net_stat_opacity",
 	&"scoreboard_hidden", &"ui_theme_default_version",
 ]
 

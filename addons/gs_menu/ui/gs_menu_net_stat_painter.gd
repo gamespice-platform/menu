@@ -92,15 +92,16 @@ func paint() -> void:
 		y += ns._head_h()
 	var graph_w := ns.size.x - ns.PAD * 2.0 - ns.gutter()
 	var gx := ns.PAD + ns.gutter()
-	if ns.level >= ns.Level.GRAPH:
+	var graphs := ns.graph_shown and ns.level >= ns.Level.GRAPH
+	if graphs:
 		_draw_arrivals(Rect2(gx, y, graph_w, float(ns.graph_height)))
 		y += float(ns.graph_height) + ns.GAP
-	if ns.level >= ns.Level.FULL:
+	if graphs and ns.level >= ns.Level.FULL:
 		_draw_departures(Rect2(gx, y, graph_w, ns.STRIP_H))
 		y += ns.STRIP_H + ns.GAP
 		_draw_frames(Rect2(gx, y, graph_w, ns.STRIP_H))
 		y += ns.STRIP_H + ns.GAP
-	if ns.level >= ns.Level.GRAPH and ns.kit != null and ns.kit.dense():
+	if graphs and ns.kit != null and ns.kit.dense():
 		ns.draw_line(Vector2(ns.PAD, y - ns.GAP * 0.5), Vector2(ns.size.x - ns.PAD, y - ns.GAP * 0.5), _rule_faint, 1.0)
 	_draw_text(Rect2(ns.PAD, y, ns.size.x - ns.PAD * 2.0, ns.size.y - y - ns.PAD))
 
@@ -320,6 +321,8 @@ func _draw_text(rect: Rect2) -> void:
 	else:
 		_cell(x, y, rect.size.x, "", p.hud_detail, "server: not reported")
 
+	if not ns.graph_shown:
+		return
 	y += lh
 	_legend(Vector2(x, y), rect.size.x, transport == "websocket")
 

@@ -37,11 +37,13 @@ const STOCK: Array[Dictionary] = [
 		"accent": [0.36, 0.78, 1.0], "accent_deep": [0.2, 0.55, 0.85],
 		"warn": "#ffc857", "danger": "#ff7a7a",
 		"keycap": [0.11, 0.125, 0.16], "keycap_edge": [1, 1, 1, 0.12],
-		"hud_plate": [0.055, 0.062, 0.078, 0.8], "hud_text": [0.93, 0.95, 0.98], "hud_detail": [0.62, 0.67, 0.75],
+		"hud_plate": [0.105, 0.112, 0.125, 0.88], "hud_text": [0.93, 0.95, 0.98], "hud_detail": [0.62, 0.67, 0.75],
 		"hud_ahead": [0.42, 0.9, 0.55], "hud_behind": "#ff7a7a",
-		"hud_edge": [1, 1, 1, 0.12], "hud_ink": [0, 0, 0, 0.9], "hud_highlight": "#ffc857",
-		"hud_keycap": [0.11, 0.125, 0.16, 0.96], "hud_keycap_text": [0.93, 0.95, 0.98],
-		"hud_keycap_edge": [0.36, 0.78, 1.0, 0.5], "hud_team_fill": 0.35, "ghost": 1.0,
+		"hud_edge": [0.36, 0.78, 1.0, 0.35], "hud_ink": [0, 0, 0, 0.9], "hud_highlight": "#ffc857",
+		"hud_keycap": [0.16, 0.17, 0.19, 0.96], "hud_keycap_text": [0.93, 0.95, 0.98],
+		"hud_keycap_edge": [0.36, 0.78, 1.0, 0.7], "hud_team_fill": 0.35, "ghost": 1.0,
+		# The granite HUD's tech-blue tab on its big plates (GameSpice UI's `strip`).
+		"extra": {"hud_strip": "#5cc7ff"},
 		"header_bar": 1.0, "dense": 1.0, "corner": 12,
 	},
 	{

@@ -235,6 +235,7 @@ static func _declare_graphics(schema: GSSettingsSchema) -> void:
 ## The `net_stat` settings alone, for a game with its own settings and no [GSMenu]
 ## (drawn with [method GSMenuNetStat.follow]). net_stat is also the console command, so it is an integer level; DEVICE scope.
 ## [param corner] is the default corner, for a game whose HUD already holds the top right.
+# hot-script: menu declares settings once
 static func declare_net_stat(schema: GSSettingsSchema, corner: StringName = &"") -> GSSettingsSchema:
 	var default_corner: StringName = corner if GSMenuNetStat.POSITIONS.has(corner) else GSMenuNetStat.POSITIONS[0]
 	_add(schema, GSSettingsDef.integer(&"net_stat", 0, 0, 3, &"network")
@@ -313,7 +314,12 @@ static func pages(config: GSMenuConfig = null) -> Array[GSMenuPage]:
 	return out
 
 
+static func _percent_text(v: float) -> String:
+	return "%d%%" % roundi(v)  # perf-lint: allow string_build a settings slider's label
+
+
 ## What a player opens to find out why it feels slow, and does not need otherwise.
+# hot-script: menu builds the settings page once
 static func advanced_page() -> GSMenuPage:
 	var p := GSMenuPage.make(&"advanced", "Advanced", "Diagnostics. Saved on this device.")
 	p.section("Network") \
@@ -323,7 +329,7 @@ static func advanced_page() -> GSMenuPage:
 		.add(GSMenuRow.toggle(&"net_stat_graph", "Show graphs", "Off keeps the numbers of the chosen level.")) \
 		.add(GSMenuRow.slider(&"net_stat_opacity", "Overlay opacity", "")
 			.with_range(1, 100, 1)
-			.formatted(func(v: float) -> String: return "%d%%" % roundi(v))) \
+			.formatted(_percent_text)) \
 		.add(GSMenuRow.slider(&"net_stat_height", "Graph height", "")
 			.with_range(GSMenuNetStat.MIN_HEIGHT, GSMenuNetStat.MAX_HEIGHT, 8)
 			.formatted(func(v: float) -> String: return "%d px" % roundi(v))) \

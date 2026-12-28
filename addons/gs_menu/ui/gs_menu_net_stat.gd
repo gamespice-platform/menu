@@ -259,6 +259,7 @@ func _follow_theme() -> void:
 ## Takes level, look and corner from [param settings], each only where its schema
 ## declares it. Returns the level. The one place the settings are read, for
 ## [GSMenu] and [method follow] alike.
+# hot-script: menu runs on a settings change
 func read_settings(settings: GSSettingsManager) -> int:
 	if settings == null or settings.schema == null or not settings.schema.has(&"net_stat"):
 		level = Level.OFF

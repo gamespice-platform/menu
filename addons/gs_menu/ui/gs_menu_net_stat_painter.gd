@@ -81,6 +81,7 @@ func _header() -> void:
 	ns.draw_line(Vector2(1.0, line), Vector2(ns.size.x - 1.0, line), _rule, 1.0)
 
 
+# hot-script: hud draws the overlay when a bar closes
 func paint() -> void:
 	var p := ns._palette()
 	if p != _built or _channels.size() != ns.channel_names.size():
@@ -251,6 +252,7 @@ func _draw_frames(rect: Rect2) -> void:
 			ns.draw_rect(Rect2(x - 0.5, rect.position.y, ns.bar_w() + 1.0, 2.0), p.hud_behind)
 
 
+# hot-script: hud the overlay's text rows
 func _draw_text(rect: Rect2) -> void:
 	var p := ns._palette()
 	var font := ns._font()

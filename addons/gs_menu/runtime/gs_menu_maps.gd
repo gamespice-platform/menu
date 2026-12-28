@@ -272,12 +272,18 @@ func items_for(rows: Array) -> Array:
 		var phase := "" if mode_row else INFO.phase_of(id, row.get("phase", ""))
 		if phase != "":
 			item["phase"] = phase
-		var held: Texture2D = null if mode_row else INFO.picture(id)
+		# A picture not read yet is decoded when its row is drawn (`fetch`): reading a few hundred maps' pictures
+		# here held the first open for half a second.
+		var later := not mode_row and not INFO.picture_is_read(id) and INFO.has_picture(id)
+		var held: Texture2D = null if mode_row or later else INFO.picture(id)
 		if row.get("thumbnail") != null and str(row.get("thumbnail")) != "":
 			item["thumbnail"] = row["thumbnail"]
 		# The game's own picture first: it is the one the start menu draws.
 		if held != null:
 			item["banner"] = held
+		elif later:
+			item["banner"] = generated_banner(id)
+			item["fetch"] = INFO.picture.bind(id)
 		elif row.get("banner") != null and str(row.get("banner")) != "":
 			item["banner"] = row["banner"]
 		elif generated_banners and not item.has("thumbnail"):

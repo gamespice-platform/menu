@@ -102,6 +102,25 @@ static func picture(id: String) -> Texture2D:
 	return _pictures[key]
 
 
+## Whether [method picture] has something to read for [param id], without decoding it.
+static func has_picture(id: String) -> bool:
+	var key := map_id(id)
+	if _pictures.has(key):
+		return _pictures[key] != null
+	if key == "" or key.contains("/") or key.contains(".."):
+		return false
+	for type in PREVIEW_TYPES:
+		var path := "%s/%s.%s" % [PREVIEWS, key, type]
+		if FileAccess.file_exists(path) or ResourceLoader.exists(path):
+			return true
+	return false
+
+
+## Whether [method picture] answers for [param id] at once.
+static func picture_is_read(id: String) -> bool:
+	return _pictures.has(map_id(id))
+
+
 static func _held(id: String) -> Texture2D:
 	if id == "" or id.contains("/") or id.contains(".."):
 		return null

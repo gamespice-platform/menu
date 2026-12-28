@@ -9,6 +9,8 @@ extends RefCounted
 const PROFILER_SERVICE := &"gs_profiler"
 ## GameSpice Cloud's download-folder control; loaded by path, as GameSpice Cloud is optional.
 const DOWNLOAD_ROW := "res://addons/gs_cloud/ui/gs_cloud_location_row.gd"
+## GameSpice Map's opt-in download of the high detail prop packs; loaded by path, as GameSpice Map is optional.
+const TIER_ROW := "res://addons/gs_map/ui/gs_map_tier_row.gd"
 const GROUP_AUDIO := &"audio"
 const GROUP_VIDEO := &"video"
 const GROUP_CONTROLS := &"controls"
@@ -379,6 +381,18 @@ static func _add_downloads(p: GSMenuPage) -> void:
 			func(kit: Object) -> Control: return script.call(&"build", kit)).only_native().named(&"download_folder"))  # perf-lint: allow dynamic_call menu build, gs-cloud is optional
 
 
+## The high detail prop packs, off until the player downloads one: desktop only (gigabytes), and only in a game that names them.
+# hot-script: menu builds the settings page once
+static func _add_tier_downloads(p: GSMenuPage) -> void:
+	if GSPlatform.is_web() or GSPlatform.is_mobile() or not ResourceLoader.exists(TIER_ROW):
+		return
+	var script: GDScript = load(TIER_ROW)
+	p.section("High detail props") \
+		.add(GSMenuRow.custom("Downloads", "Optional sharper props for High and above, or lighter ones for Low. Large downloads that run in the background; used from the next map.",
+			func(kit: Object) -> Control: return script.call(&"build", kit)).only_native().named(&"tier_packs").shown_when(func() -> bool: return script.call(&"offered")))  # perf-lint: allow dynamic_call menu build, gs-map is optional
+
+
+# hot-script: menu builds the settings page once
 static func video_page(config: GSMenuConfig = null) -> GSMenuPage:
 	var p := GSMenuPage.make(&"video", "Video", "Window, frame rate and image quality. Saved on this device.")
 	p.section("Quality") \
@@ -419,6 +433,7 @@ static func video_page(config: GSMenuConfig = null) -> GSMenuPage:
 			.with_range(-2.0, 2.0, 0.25).shown_when(has_mip_bias)) \
 		.add(GSMenuRow.slider(&"sharpness", "Upscale sharpening", "Only acts when render scale is under 100%. Lower is sharper.")
 			.with_range(0.0, 2.0, 0.1).shown_when(has_fsr))
+	_add_tier_downloads(p)
 	var metres := func(v: Variant) -> String: return "Unlimited" if float(v) <= 0.0 else "%d m" % roundi(float(v))
 	var map_own := func(v: Variant) -> String: return "Map's own" if float(v) <= 0.0 else "%d m" % roundi(float(v))
 	var adv := p.section("Advanced")

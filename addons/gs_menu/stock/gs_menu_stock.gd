@@ -314,6 +314,7 @@ static func pages(config: GSMenuConfig = null) -> Array[GSMenuPage]:
 	return out
 
 
+# hot-script: menu a settings slider's label
 static func _percent_text(v: float) -> String:
 	return "%d%%" % roundi(v)  # perf-lint: allow string_build a settings slider's label
 

@@ -4,6 +4,14 @@ In-game menus for Godot 4 games, built from data. Press Escape and get a setting
 
 > gs-menu is a [GameSpice](https://gamespice.net) addon (MIT, built with Claude Code). `examples/menu_selftest.tscn` is its headless suite. The Escape menu in every game of [Zee's Games](https://zeesgames.com) comes from here, and those games run on live servers.
 
+## In game
+
+The start menu and match setup in Fatal Contact.
+
+| ![start menu](https://raw.githubusercontent.com/zees-games/game-fatal-contact/main/docs/screenshots/start_menu.jpg) | ![match setup with the map picker](https://raw.githubusercontent.com/zees-games/game-fatal-contact/main/docs/screenshots/play_solo.jpg) |
+| --- | --- |
+| Fatal Contact: start menu | Fatal Contact: match setup with the map picker |
+
 ## Screenshots
 
 Rendered from the addon's own demo (`tools/screenshot.sh`).

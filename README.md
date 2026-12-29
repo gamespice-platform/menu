@@ -4,6 +4,26 @@ In-game menus for Godot 4 games, built from data. Press Escape and get a setting
 
 > gs-menu is a [GameSpice](https://gamespice.net) addon (MIT, built with Claude Code). `examples/menu_selftest.tscn` is its headless suite. The Escape menu in every game of [Zee's Games](https://zeesgames.com) comes from here, and those games run on live servers.
 
+## Screenshots
+
+Rendered from the addon's own demo (`tools/screenshot.sh`).
+
+| Video settings, Console theme | Controls page |
+| --- | --- |
+| ![Video settings page](docs/img/menu-video.webp) | ![Controls page](docs/img/menu-controls.webp) |
+
+| Paper theme | Ember theme |
+| --- | --- |
+| ![Menu in the Paper theme](docs/img/theme-paper.webp) | ![Menu in the Ember theme](docs/img/theme-ember.webp) |
+
+| Scoreboard | Loadout screen |
+| --- | --- |
+| ![Team scoreboard](docs/img/scoreboard-teams.webp) | ![Loadout screen](docs/img/loadout.webp) |
+
+| Help screen | Map picker | Connection overlay |
+| --- | --- | --- |
+| ![Help screen](docs/img/help.webp) | ![Map picker](docs/img/maps-tab.webp) | ![net_stat overlay](docs/img/net-stat-3.webp) |
+
 ## Install / Getting started
 
 You need Godot 4.7. [GameSpice Bootstrap](https://github.com/gamespice-platform/bootstrap) clones every project and links the addons for you. To add it by hand, copy these into your project and enable gs-menu under **Project > Project Settings > Plugins**:

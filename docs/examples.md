@@ -1,3 +1,5 @@
+<p align="right"><a href="../README.md">← Back to README</a></p>
+
 # Examples
 
 The usage snippets that used to sit in class doc comments.

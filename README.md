@@ -18,19 +18,19 @@ Rendered from the addon's own demo (`tools/screenshot.sh`).
 
 | Video settings, Console theme | Controls page |
 | --- | --- |
-| ![Video settings page](docs/img/menu-video.webp) | ![Controls page](docs/img/menu-controls.webp) |
+| ![Video settings page](https://raw.githubusercontent.com/gamespice-platform/menu/main/docs/img/menu-video.webp) | ![Controls page](https://raw.githubusercontent.com/gamespice-platform/menu/main/docs/img/menu-controls.webp) |
 
 | Paper theme | Ember theme |
 | --- | --- |
-| ![Menu in the Paper theme](docs/img/theme-paper.webp) | ![Menu in the Ember theme](docs/img/theme-ember.webp) |
+| ![Menu in the Paper theme](https://raw.githubusercontent.com/gamespice-platform/menu/main/docs/img/theme-paper.webp) | ![Menu in the Ember theme](https://raw.githubusercontent.com/gamespice-platform/menu/main/docs/img/theme-ember.webp) |
 
 | Scoreboard | Loadout screen |
 | --- | --- |
-| ![Team scoreboard](docs/img/scoreboard-teams.webp) | ![Loadout screen](docs/img/loadout.webp) |
+| ![Team scoreboard](https://raw.githubusercontent.com/gamespice-platform/menu/main/docs/img/scoreboard-teams.webp) | ![Loadout screen](https://raw.githubusercontent.com/gamespice-platform/menu/main/docs/img/loadout.webp) |
 
 | Help screen | Map picker | Connection overlay |
 | --- | --- | --- |
-| ![Help screen](docs/img/help.webp) | ![Map picker](docs/img/maps-tab.webp) | ![net_stat overlay](docs/img/net-stat-3.webp) |
+| ![Help screen](https://raw.githubusercontent.com/gamespice-platform/menu/main/docs/img/help.webp) | ![Map picker](https://raw.githubusercontent.com/gamespice-platform/menu/main/docs/img/maps-tab.webp) | ![net_stat overlay](https://raw.githubusercontent.com/gamespice-platform/menu/main/docs/img/net-stat-3.webp) |
 
 ## Install / Getting started
 
@@ -299,6 +299,7 @@ The whole collection is at [zeesgames.com](https://zeesgames.com).
 - [`docs/api-levels.md`](docs/api-levels.md): API levels.
 - [`docs/examples.md`](docs/examples.md): examples.
 - [`docs/net-stat.md`](docs/net-stat.md): the `net_stat` connection display.
+- [`docs/start-menu.md`](docs/start-menu.md): var menu: Control = load("res://addons/gs_menu/start/gs_start_menu.gd").new().
 
 ## Status
 

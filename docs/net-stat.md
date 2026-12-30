@@ -1,3 +1,5 @@
+<p align="right"><a href="../README.md">← Back to README</a></p>
+
 # net_stat: the connection, drawn
 
 `GSMenuNetStat` is a corner overlay at four levels (off, numbers, numbers and a graph of arrivals by channel with ping across it, everything: departures, frame time, the server's own frame, a legend). It is driven by six stock settings (`net_stat_graph` turns the graphs of levels 2 and 3 off, `net_stat_opacity` 1-100 fades the whole panel; `net_stat_style` solid|line, fills the graphs like the profiler's; solid is the default) in `GROUP_INTERFACE` — `net_stat` (an INTEGER, because it is what a person types: every console here binds the schema's keys, so `net_stat 2` and the Advanced page are one value), `net_stat_height`, `net_stat_position` — and applied by `GSMenu` itself, beside `show_fps`, which steps aside while net_stat is up because net_stat shows the frame rate too. The stock **Advanced** page holds their rows.

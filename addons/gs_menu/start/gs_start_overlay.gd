@@ -1,4 +1,4 @@
-extends ColorRect
+extends GSSimStartOverlayNode
 ## A panel over the whole start menu: a dialog with a title, message and buttons, or a small card
 ## hung under a control. While it is up the menu behind takes no focus or clicks; Escape and a click
 ## outside close it. Add it to the menu (or the page), fill [member body], then [method ask] or [method hang].
@@ -83,17 +83,6 @@ func accept() -> void:
 	confirmed.emit()
 
 
-func close() -> void:
-	if not visible:
-		return
-	visible = false
-	_release()
-	if is_instance_valid(_held) and _held.is_visible_in_tree():
-		_held.grab_focus()
-	_held = null
-	closed.emit()
-
-
 func _open(dialog: bool) -> void:
 	_title.visible = dialog
 	_message.visible = dialog and _message.text != ""
@@ -131,20 +120,6 @@ func _place() -> void:
 		var rect := get_global_transform().affine_inverse() * _under.get_global_rect()
 		at = Vector2(rect.end.x - _card.size.x, rect.end.y + 8.0)
 	_card.position = at.clamp(Vector2(margin, margin), (size - _card.size - Vector2(margin, margin)).max(Vector2(margin, margin))).floor()
-
-
-func _gui_input(event: InputEvent) -> void:
-	var click := event as InputEventMouseButton
-	if click != null and click.pressed and click.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
-		accept_event()
-		close()
-
-
-## Before the menu's own Escape, which would leave the page.
-func _input(event: InputEvent) -> void:
-	if visible and is_visible_in_tree() and event.is_action_pressed(&"ui_cancel"):
-		get_viewport().set_input_as_handled()
-		close()
 
 
 func _exit_tree() -> void:

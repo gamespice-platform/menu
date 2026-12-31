@@ -1,4 +1,4 @@
-extends Node
+extends GSSimNativeSessionNode
 ## One visit to a server from a native build, the join half of the web shell: a `GSClientLink`
 ## named "Server" (RPCs route by node path), a game root beside it, and, when this player hosts,
 ## the child server's process. Freeing the session leaves the server and stops that process.
@@ -40,11 +40,6 @@ func _exit_tree() -> void:
 	_stop_server()
 	get_tree().set_multiplayer(null, get_path())
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-
-
-func _process(_delta: float) -> void:
-	# Only while the cursor is free: in a game that captured it, its own menu frees it first.
-	_leave.visible = Input.mouse_mode == Input.MOUSE_MODE_VISIBLE
 
 
 ## A server browser's or quick play's target: `host`, `port`, `transport`, `password`.

@@ -1,4 +1,4 @@
-extends CanvasLayer
+extends GSSimNativeCoverNode
 ## "Loading …" until the game has drawn. A game that waits before its own loading screen holds it by the group.
 
 const DRAWN_FRAMES := 2
@@ -35,17 +35,3 @@ func hold() -> void:
 
 func release() -> void:
 	_held = false
-
-
-func _process(_delta: float) -> void:
-	if Time.get_ticks_msec() > _until:
-		queue_free()
-		return
-	if _held:
-		return
-	var current := get_tree().current_scene
-	if current == null or current == _from or not current.is_node_ready():
-		return
-	_frames += 1
-	if _frames > DRAWN_FRAMES:
-		queue_free()

@@ -1,4 +1,4 @@
-extends Control
+extends GSSimStartMenuNode
 ## The start menu every game opens on: a background, a home page, and pages other code adds.
 ## [method setup] takes game_id, game_name, api_base, auth, background, is_web, maps, play_options.
 ## It never starts a game itself: it emits what the player asked for and the shell or game does it.
@@ -156,20 +156,6 @@ func current_page() -> String:
 	return _current
 
 
-func go_back() -> void:
-	if _current == "":
-		return
-	var open := _view(_current)
-	# A page inside a page, such as one Workshop pack, is left first.
-	if open.has_method(&"on_back") and bool(open.call(&"on_back")):
-		return
-	var to := ""
-	if not _back.is_empty():
-		to = _back[_back.size() - 1]
-		_back.remove_at(_back.size() - 1)
-	_show(to, {}, false)
-
-
 func request_join(target: Dictionary) -> void:
 	join_requested.emit(target)
 
@@ -188,22 +174,6 @@ func request_sign_in() -> void:
 
 func is_web() -> bool:
 	return bool(context.get("is_web", OS.has_feature("web")))
-
-
-func _unhandled_key_input(event: InputEvent) -> void:
-	_cancel(event)
-
-
-## A gamepad's cancel button; keys were seen above, before anything behind the menu.
-func _unhandled_input(event: InputEvent) -> void:
-	if not event is InputEventKey:
-		_cancel(event)
-
-
-func _cancel(event: InputEvent) -> void:
-	if is_visible_in_tree() and _current != "" and event.is_action_pressed(&"ui_cancel"):
-		get_viewport().set_input_as_handled()
-		go_back()
 
 
 func _notification(what: int) -> void:

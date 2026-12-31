@@ -1,4 +1,4 @@
-extends Node
+extends GSSimNativeHostNode
 ## The self-hosted server of a native build: the same executable, run `--headless` as a child.
 ##
 ## A process of its own, so the host's game is an ordinary client and the server ticks without a
@@ -97,16 +97,6 @@ func _ready() -> void:
 	_beat = str(settings.get("beat", ""))
 	_ready_path = str(settings.get("ready", ""))
 	_boot(settings)
-
-
-func _process(delta: float) -> void:
-	_since_check += delta
-	if _since_check < 2.0 or _beat == "":
-		return
-	_since_check = 0.0
-	if Time.get_unix_time_from_system() - FileAccess.get_modified_time(_beat) > BEAT_STALE_SEC:
-		print("The hosting game stopped answering; the server is stopping.")
-		get_tree().quit()
 
 
 func _boot(settings: Dictionary) -> void:

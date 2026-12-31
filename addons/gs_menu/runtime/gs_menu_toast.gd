@@ -1,4 +1,4 @@
-extends CanvasLayer
+extends GSSimMenuNode
 
 ## The toast half of [GSMenu] (its base script): the short line at the top of the screen, and the
 ## kit and loadout screen it is drawn with and placed by. Everything else is in gs_menu.gd.

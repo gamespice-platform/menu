@@ -680,14 +680,6 @@ func overlay_opened() -> void:
 	_on_opened()
 
 
-## Whether anything this owns, or a registered overlay, is open.
-func any_open() -> bool:
-	for o in _overlays():
-		if o != null and o.visible and (not o.has_method(&"is_open") or bool(o.call(&"is_open"))):
-			return true
-	return false
-
-
 func close_all() -> void:
 	for o in _overlays():
 		if o != null and o.has_method(&"is_open") and bool(o.call(&"is_open")):
@@ -729,13 +721,6 @@ func _on_closed() -> void:
 		else:
 			_capture_pointer_now()
 	_notify()
-
-
-func _capture_pointer_now() -> void:
-	_capture_at_msec = 0
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	if GSPlatform.is_web():
-		_recapture_frames = 12
 
 
 func _notify() -> void:
@@ -802,169 +787,6 @@ static func _connected(link: Object) -> bool:
 	if link == null or not is_instance_valid(link) or not link.has_method(&"disconnect_from_server"):
 		return false
 	return not link.has_method(&"is_connected_to_server") or bool(link.call(&"is_connected_to_server"))
-
-
-func _unhandled_input(event: InputEvent) -> void:
-	if handle_keys and handle_event(event):
-		get_viewport().set_input_as_handled()
-
-
-## Escape, help and the theme key, and the picker's number keys while it is open. True when the event was the menu's.
-## For a host that routes input itself; [member handle_keys] does this otherwise.
-## An open overlay owns the keyboard: no key may fall through to the game (R behind a menu is a restart nobody asked for).
-func handle_event(event: InputEvent) -> bool:
-	# The scoreboard is HELD: it goes away on the release, whatever else is going on — a
-	# board left up because the release arrived while the chat line had the keyboard is a
-	# board the player cannot get rid of.
-	if scoreboard != null and scoreboard.is_open() and _is_scoreboard_key(event) and not event.is_pressed() and not scoreboard.is_sticky():
-		scoreboard.close()
-		return true
-
-	if not (event is InputEventKey) or not event.is_pressed() or event.is_echo():
-		return any_open() and event is InputEventKey
-	var key := event as InputEventKey
-	var escape := key.physical_keycode == KEY_ESCAPE
-
-	if not any_open():
-		if busy.is_valid() and bool(busy.call()):
-			return false
-		return _handle_closed(event, escape)
-
-	# The same Escape that took the pointer away in a browser can arrive a moment after the
-	# menu it opened; closing on it would make the menu flash and vanish.
-	if escape and Time.get_ticks_msec() - _opened_msec < config.escape_grace_ms:
-		return true
-
-	if team_screen != null and team_screen.is_open():
-		if escape:
-			team_screen.close()
-		return true
-
-	if loadout_screen != null and loadout_screen.is_open():
-		# Its own keys were read in its _input; what is left is the menu's to swallow.
-		if escape:
-			loadout_screen.close()
-		return true
-
-	if layout_editor.is_open():
-		if escape:
-			layout_editor.close()
-		return true
-
-	if picker.is_open():
-		if not escape and picker.tabs.size() > 1 and maps != null and modes_action != &"" and InputMap.has_action(modes_action) \
-				and event.is_action_pressed(modes_action):
-			if not _typing():
-				maps.toggle_tab()
-			return true
-		if escape or (_picker_close != &"" and InputMap.has_action(_picker_close) and event.is_action_pressed(_picker_close)):
-			picker.close()
-		else:
-			var _mine := picker.key(key.keycode)
-		return true
-
-	if help.is_open():
-		if escape or (help_action != &"" and InputMap.has_action(help_action) and event.is_action_pressed(help_action)):
-			help.close()
-		return true
-
-	for o in _extra:
-		if o.visible and o.has_method(&"is_open") and bool(o.call(&"is_open")):
-			if escape:
-				o.call(&"close")
-			return true
-
-	if screen.is_open() and escape:
-		screen.close()
-	return true
-
-
-## The keys that open something while nothing is open.
-func _handle_closed(event: InputEvent, escape: bool) -> bool:
-	# A window that owns Escape (the map editor) owns Tab, M and H too.
-	if GSMenuPointerLock.modal(self, &"owns_escape"):
-		return false
-	if _is_scoreboard_key(event):
-		if scoreboard != null:
-			preload("res://addons/gs_menu/ui/gs_menu_scoreboard_hold.gd").press(scoreboard)
-		return true
-	if escape and open_on_escape:
-		if scoreboard != null:
-			scoreboard.close()
-		open()
-		return true
-	if help_action != &"" and InputMap.has_action(help_action) and event.is_action_pressed(help_action):
-		open_help()
-		return true
-	if theme_action != &"" and InputMap.has_action(theme_action) and event.is_action_pressed(theme_action):
-		var _next := cycle_theme()
-		return true
-	if maps != null and maps.enabled and maps_action != &"" and InputMap.has_action(maps_action) \
-			and event.is_action_pressed(maps_action):
-		maps.open()
-		return true
-	if loadout != null and loadout.enabled and loadout_action != &"" and InputMap.has_action(loadout_action) \
-			and event.is_action_pressed(loadout_action):
-		loadout.open()
-		return true
-	if teams != null and teams.enabled and teams_action != &"" and InputMap.has_action(teams_action) \
-			and event.is_action_pressed(teams_action):
-		teams.open()
-		return true
-	return false
-
-
-## A text field has the keyboard: `-` is a character then, not the tab key.
-func _typing() -> bool:
-	var focus := get_viewport().gui_get_focus_owner() if is_inside_tree() else null
-	return (focus is LineEdit and (focus as LineEdit).editable) or (focus is TextEdit and (focus as TextEdit).editable)
-
-
-func _is_scoreboard_key(event: InputEvent) -> bool:
-	return scoreboard_action != &"" and InputMap.has_action(scoreboard_action) \
-		and event.is_action(scoreboard_action)
-
-
-func _process(_delta: float) -> void:
-	if _fps_label != null and _fps_label.visible:
-		_fps_label.text = "%d fps" % Engine.get_frames_per_second()
-	if manage_pointer and _ready_done:
-		_watch_pointer()
-
-
-## See the class note on the pointer in a browser.
-func _watch_pointer() -> void:
-	var captured := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
-
-	if _was_captured and not captured:
-		_lock_lost_msec = Time.get_ticks_msec()
-	_was_captured = captured
-
-	if _capture_at_msec > 0 and Time.get_ticks_msec() >= _capture_at_msec:
-		if any_open() or GSMenuPointerLock.modal(self, &"is_pointer_mode"):
-			_capture_at_msec = 0
-		else:
-			_capture_pointer_now()
-			captured = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
-
-	if _recapture_frames > 0:
-		_recapture_frames -= 1
-		if _recapture_frames == 0 and not captured and not any_open():
-			click_to_play.emit()
-
-	if captured:
-		_lock_seen = true
-		return
-
-	# Freed by a window that owns it (the map editor's cursor), not lost by the browser.
-	if GSMenuPointerLock.modal_up(self):
-		_lock_seen = false
-		return
-
-	if _lock_seen and config.open_on_pointer_release and not any_open() \
-			and not (busy.is_valid() and bool(busy.call())):
-		_lock_seen = false
-		open()
 
 
 ## Forget a lock seen: the game freed the pointer on purpose (a chat line, a loading screen)

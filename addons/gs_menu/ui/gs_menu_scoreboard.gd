@@ -1,5 +1,5 @@
 class_name GSMenuScoreboard
-extends Control
+extends GSSimMenuScoreboard
 
 ## The scoreboard a player holds Tab for: the server, the teams, and a row per player (name, score, time, ping) plus the game's columns. Example: docs/examples.md.
 ## A snapshot in, a picture out: one dictionary (GameSpice Server's `scoreboard_snapshot` shape) feeds server, game and offline numbers through the same code. [member columns], [member decorate], [member group_by], [member sort_by] and the `build_*` callables customise it; `scoreboard_hidden` lets a player hide columns.
@@ -227,16 +227,6 @@ static func column_required(column: Dictionary) -> bool:
 	return bool(column.get("required", str(column.get("key", "")) == "name"))
 
 
-## The columns that are drawn, in order. Titles, rows and a game's `build_row` all use this,
-## so any subset lays out the same way.
-func visible_columns() -> Array[Dictionary]:
-	var out: Array[Dictionary] = []
-	for c: Dictionary in columns:
-		if not column_hidden(c):
-			out.append(c)
-	return out
-
-
 ## The columns a player is offered a switch for: titled and not required.
 func optional_columns() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
@@ -327,31 +317,6 @@ func is_sticky() -> bool:
 	return _cursor.is_in_group(&"gs_pointer_modal")
 
 
-func open() -> void:
-	if visible:
-		if is_sticky(): close() # The key again puts away a board a right-click kept up.
-		return
-	visible = true
-	if _feed != null and _feed.has_method(&"want_scoreboard"):
-		var _asked: Variant = _feed.call(&"want_scoreboard", true)
-		var last: Variant = _feed.get(&"scoreboard")
-		if last is Dictionary and not (last as Dictionary).is_empty() and not source.is_valid():
-			snapshot = last
-	_pull()
-	redraw()
-	opened.emit()
-
-
-func close() -> void:
-	if not visible:
-		return
-	visible = false
-	if is_sticky(): _cursor.call(&"release")
-	if _feed != null and _feed.has_method(&"want_scoreboard"):
-		var _told: Variant = _feed.call(&"want_scoreboard", false)
-	closed.emit()
-
-
 ## The hold key was let go: closes the board unless a right-click made it sticky.
 func release() -> void:
 	if not is_sticky(): close()
@@ -359,32 +324,6 @@ func release() -> void:
 
 func is_open() -> bool:
 	return visible
-
-
-func _process(delta: float) -> void:
-	if not visible or not source.is_valid():
-		return
-	_since += delta
-	if _since >= refresh_sec:
-		_since = 0.0
-		_pull()
-		redraw()
-
-
-func _pull() -> void:
-	if source.is_valid():
-		var snap: Variant = source.call()
-		if snap is Dictionary:
-			snapshot = snap
-
-
-## The snapshot as it is drawn: after [member prepare].
-func drawn_snapshot() -> Dictionary:
-	if not prepare.is_valid():
-		return snapshot
-	var copy := snapshot.duplicate(not prepare_shallow)
-	prepare.call(copy)
-	return copy
 
 
 ## The rows, decorated and sorted, as they will be drawn. Public so a suite can read them.
@@ -422,35 +361,6 @@ func teams(snap: Variant = null) -> Array:
 		if t is Dictionary:
 			out.append(t)
 	return out
-
-
-func _signature(snap: Dictionary) -> int:
-	var keys := 0
-	for c: Dictionary in visible_columns():
-		keys = keys * 31 + hash(c.get("key", ""))
-	return [snap.hash(), keys, group_by, sort_by, side_by_side, title_text, spectators_title, kit.get_instance_id(), player_hidden.hash()].hash()
-
-
-func redraw() -> void:
-	if not _built:
-		return
-	var snap := drawn_snapshot()
-	# A held board is redrawn every refresh_sec; rebuilding ~300 nodes for an unchanged snapshot cost ~50 ms of script each time, so skip when nothing visible changed.
-	var sig := _signature(snap)
-	if sig == _drawn_sig and _body.get_child_count() > 0:
-		return
-	_drawn_sig = sig
-	var all := rows(snap)
-	var team_list := teams(snap)
-	if _update.apply(self, snap, all, team_list):
-		return
-	_harvest_rows()
-	GSMenuKit.clear(_body)
-	_redraw_body(snap, all, team_list)
-	# Rows nobody needed this time (a player left) are freed, so none outlive the board.
-	for spare in _row_pool:
-		spare.queue_free()
-	_row_pool.clear()
 
 
 func _draw_head(snap: Dictionary) -> void:  # perf-lint: allow untyped_array the snapshot is a plain dictionary

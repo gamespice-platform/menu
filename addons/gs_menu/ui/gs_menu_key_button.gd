@@ -1,5 +1,5 @@
 class_name GSMenuKeyButton
-extends Button
+extends GSSimMenuKeyButtonNode
 
 ## One key binding as a button: shows the key, and on a click listens for the next one.
 ## Listens in [method Node._input] so the key pressed to bind does not also do what it currently does. Escape cancels, keys are stored by physical position
@@ -75,45 +75,6 @@ func _stop() -> void:
 	if listening:
 		listening = false
 		_refresh()
-
-
-func _input(event: InputEvent) -> void:
-	if not listening or not is_visible_in_tree():
-		return
-
-	if event is InputEventKey and event.pressed and not event.is_echo():
-		get_viewport().set_input_as_handled()
-		var key := event as InputEventKey
-
-		if key.physical_keycode == KEY_ESCAPE:
-			_stop()
-			return
-
-		if clearable and (key.physical_keycode == KEY_DELETE or key.physical_keycode == KEY_BACKSPACE):
-			_finish(GSMenuBindings.NONE)
-			return
-
-		# A modifier on its own is a binding ("Ctrl" is Duck). Pressed with another key it
-		# is part of that key; this is the moment it went down, so it is the key itself.
-		var bare := InputEventKey.new()
-		bare.physical_keycode = key.physical_keycode
-		_finish(GSInputBinding.to_text(bare))
-		return
-
-	if event is InputEventMouseButton and event.pressed:
-		var button := event as InputEventMouseButton
-
-		# The click that opened the capture is still being delivered on this frame.
-		if Engine.get_process_frames() == _opened_on_frame:
-			return
-
-		get_viewport().set_input_as_handled()
-
-		if button.button_index == MOUSE_BUTTON_LEFT:
-			_stop()
-			return
-
-		_finish(GSInputBinding.to_text(button))
 
 
 func _finish(text: String) -> void:

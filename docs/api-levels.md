@@ -26,7 +26,7 @@ What each `GSMenuApi.LEVEL` added; the rule for bumping is on `GSAddonApi`.
 
 11: GSProfileEditorScreen (list profile kinds and ids, edit one in GSUiForm; save and reset are callables).
 
-12: GSMenuCfg.load_admin_menu reads cfg/addons/gs_menu/admin_menu.yml and the operator's cfg/server/addons/gs_menu/, with the flat cfg/admin_menu.yml as a shim until 2026-12-31. Needs GameSpice Core API level 17.
+12: GSMenuCfg.load_admin_menu reads cfg/addon/gs_menu/admin_menu.yml and the operator's cfg/server/addon/gs_menu/, with the flat cfg/admin_menu.yml as a shim until 2026-12-31. Needs GameSpice Core API level 17.
 
 13: GSAddonConfigEditorScreen (edit the player's user-tier override of addon cfg files in GSUiForm; needs GameSpice Core API 18).
 

@@ -1,7 +1,7 @@
 class_name GSAddonConfigEditorScreen
 extends PanelContainer
 
-## Edits the player's own override of addon cfg files (`user://cfg/user/addons/`) in a [GSUiForm]. Example: docs/examples.md.
+## Edits the player's own override of addon cfg files (`user://cfg/user/addon/`) in a [GSUiForm]. Example: docs/examples.md.
 ## Only a solo or listen-host process has the tier ([method GSAddonConfig.set_user_tier]); elsewhere Apply
 ## reports why and writes nothing.
 

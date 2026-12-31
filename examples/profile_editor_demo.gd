@@ -39,11 +39,11 @@ static func _weapon() -> GSProfileSet:
 static func write_files() -> void:
 	clean()
 	var files := {
-		"addons/demo/npc/zombie.yml": "health: 150\nspeed: 2.5\nname: Zombie\n",
-		"addons/demo/npc/runner.yml": "health: 60\nspeed: 7\n",
-		"addons/demo/npc/spitter.yml": "health: 90\nmode: ranged\n",
-		"addons/demo/weapon/pistol.yml": "damage: 24\nmagazine: 15\n",
-		"addons/demo/weapon/rifle.yml": "damage: 18\nrate: 11\nmagazine: 30\nautomatic: true\n",
+		"addon/demo/npc/zombie.yml": "health: 150\nspeed: 2.5\nname: Zombie\n",
+		"addon/demo/npc/runner.yml": "health: 60\nspeed: 7\n",
+		"addon/demo/npc/spitter.yml": "health: 90\nmode: ranged\n",
+		"addon/demo/weapon/pistol.yml": "damage: 24\nmagazine: 15\n",
+		"addon/demo/weapon/rifle.yml": "damage: 18\nrate: 11\nmagazine: 30\nautomatic: true\n",
 	}
 	for f in files:
 		var path := BASE.path_join(f)

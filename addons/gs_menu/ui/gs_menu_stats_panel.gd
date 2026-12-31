@@ -1,5 +1,5 @@
 class_name GSMenuStatsPanel
-extends Control
+extends GSSimMenuStatsPanelNode
 
 ## The local player's statistics as a card: each stat's figure this session and the lifetime total, themed by the kit. Reads the same Tab-board snapshot [GSMenuStats] does (`stat_columns` plus the player's own row), so it needs no stats API of its own.
 ## [method show_for] opens it for a few seconds (an end-of-round screen); [method toggle] is for a key. It never takes the mouse or keyboard.
@@ -71,11 +71,6 @@ func close() -> void:
 	if visible:
 		_ask(false)
 	visible = false
-
-
-func _process(_delta: float) -> void:
-	if visible and _until > 0.0 and Time.get_ticks_msec() / 1000.0 >= _until:
-		close()
 
 
 func _ask(on: bool) -> void:

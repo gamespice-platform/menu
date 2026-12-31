@@ -1,5 +1,5 @@
 class_name GSMenuScreen
-extends Control
+extends GSSimMenuScreenNode
 
 ## The Escape menu: a sidebar of pages and actions, and the page on the right as cards of rows. Built by [GSMenu]; usable alone. Example: docs/examples.md.
 ## Every control is a view of a setting (see [GSMenuRow]); a page is drawn from data each time it is shown. It does not pause: pausing drifts from a server that carried on, so a game suspends its sampler instead.
@@ -167,11 +167,6 @@ func refresh() -> void:
 	if visible:
 		_rebuild_sidebar()
 		_show_page(_page)
-
-
-func _process(_delta: float) -> void:
-	if _toast != null and _toast.text != "" and Time.get_ticks_msec() / 1000.0 > _toast_until:
-		_toast.text = ""
 
 
 ## Says something small under the page title for a few seconds.

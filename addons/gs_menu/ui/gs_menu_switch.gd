@@ -1,5 +1,5 @@
 class_name GSMenuSwitch
-extends Button
+extends GSSimMenuSwitchNode
 
 ## An on/off switch: a rounded track and a knob that slides across it.
 ## A [Button] in toggle mode underneath, so focus, keyboard activation, `toggled` and `disabled` are the engine's own.
@@ -40,37 +40,3 @@ func show_value(on: bool) -> void:
 	set_pressed_no_signal(on)
 	_t = 1.0 if on else 0.0
 	queue_redraw()
-
-
-func _process(delta: float) -> void:
-	var goal := 1.0 if button_pressed else 0.0
-	if not is_equal_approx(_t, goal):
-		_t = move_toward(_t, goal, delta * 9.0)
-		queue_redraw()
-
-
-func _draw() -> void:
-	var p := kit.palette
-	var origin := Vector2(size.x - _track.x, (size.y - _track.y) * 0.5)
-	var rect := Rect2(origin, _track)
-	var eased := _t * _t * (3.0 - 2.0 * _t)
-
-	var fill := Color(p.text, 0.12).lerp(p.accent_deep, eased)
-	if disabled:
-		fill = Color(p.text, 0.05)
-
-	var track := kit.box(fill, int(_track.y * 0.5))
-	if is_hovered() and not disabled:
-		track.border_color = Color(p.text, 0.18)
-		track.set_border_width_all(1)
-	draw_style_box(track, rect)
-
-	if has_focus():
-		var ring := kit.box(Color(0, 0, 0, 0), int(_track.y * 0.5) + 3, Color(p.accent, 0.6), 2)
-		draw_style_box(ring, rect.grow(3))
-
-	var r := _track.y * 0.5 - 3.0
-	var x := lerpf(rect.position.x + 3.0 + r, rect.end.x - 3.0 - r, eased)
-	var knob := p.dim if disabled else p.text
-	draw_circle(Vector2(x, rect.get_center().y + 1.0), r, Color(0, 0, 0, 0.25))
-	draw_circle(Vector2(x, rect.get_center().y), r, knob)

@@ -1,5 +1,5 @@
 class_name GSMenuLayoutEditor
-extends Control
+extends GSSimMenuLayoutNode
 
 ## Moving the HUD: every piece a player can place is drawn with a frame round it and dragged where they want it. Right-click puts one back. Example: docs/examples.md.
 ## What is stored is each piece's CENTRE as a fraction of the window ([method encode]), so a layout lands in the same place on a 4K screen.
@@ -123,21 +123,6 @@ func reset_all() -> void:
 	_save()
 
 
-## The piece under [param at] (target coordinates), or empty. The smallest wins, so a small
-## piece sitting just under a big one can still be picked up.
-func piece_at(at: Vector2) -> StringName:
-	if target == null:
-		return &""
-	var best := &""
-	var best_area := INF
-	for id in pieces:
-		var rect: Rect2 = (target.call("element_rect", id) as Rect2).grow(6.0)
-		if rect.has_point(at) and rect.get_area() < best_area:
-			best = id
-			best_area = rect.get_area()
-	return best
-
-
 ## Drags [param id] so the point grabbed at [param from] ends under [param to]. Public so a
 ## suite can drive a drag without a mouse.
 func drag(id: StringName, from: Vector2, to: Vector2) -> void:
@@ -148,72 +133,6 @@ func drag(id: StringName, from: Vector2, to: Vector2) -> void:
 	target.call("move_element", id, to + offset)
 	_save()
 	queue_redraw()
-
-
-func _gui_input(event: InputEvent) -> void:
-	if target == null:
-		return
-
-	if event is InputEventMouseButton:
-		var button := event as InputEventMouseButton
-		if button.button_index == MOUSE_BUTTON_LEFT:
-			if button.pressed:
-				_dragging = piece_at(button.position)
-				if _dragging != &"":
-					var rect: Rect2 = target.call("element_rect", _dragging)
-					_grab_offset = rect.get_center() - button.position
-			elif _dragging != &"":
-				_dragging = &""
-				_save()
-			accept_event()
-		elif button.button_index == MOUSE_BUTTON_RIGHT and button.pressed:
-			var id := piece_at(button.position)
-			if id != &"":
-				target.call("reset_element", id)
-				_save()
-			accept_event()
-		queue_redraw()
-	elif event is InputEventMouseMotion:
-		var motion := event as InputEventMouseMotion
-		if _dragging != &"":
-			target.call("move_element", _dragging, motion.position + _grab_offset)
-			accept_event()
-		_hover = piece_at(motion.position)
-		queue_redraw()
-
-
-func _process(_delta: float) -> void:
-	if visible:
-		# The pieces change size as they draw (a clock's block, a list), so the frames follow
-		# them every frame rather than only on a drag.
-		queue_redraw()
-
-
-func _draw() -> void:
-	if target == null:
-		return
-	# A wash over the game, lighter than the menu's: the point is to see the HUD on it.
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.18))
-	var font := get_theme_default_font()
-	var moved_ids: Dictionary = target.get("positions") if "positions" in target else {}
-	for id in pieces:
-		var rect: Rect2 = target.call("element_rect", id)
-		if rect.size == Vector2.ZERO:
-			continue
-		var live: bool = id == _dragging or id == _hover
-		var edge := kit.palette.accent if live else Color(1, 1, 1, 0.75)
-		draw_rect(rect.grow(4.0), Color(edge, 0.12 if live else 0.06), true)
-		draw_rect(rect.grow(4.0), edge, false, 2.0)
-		if font != null:
-			var tag := "%s%s" % [str(pieces[id]), "  (moved)" if moved_ids.has(id) else ""]
-			# Beside the frame rather than over it: pieces sit close, and a tag above one is
-			# drawn on the other.
-			var width := font.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
-			var at := Vector2(rect.end.x + 12.0, rect.position.y + 16.0)
-			if at.x + width > size.x - 4.0:
-				at.x = rect.position.x - width - 12.0
-			draw_string_outline(font, at, tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 4, Color(0, 0, 0, 0.8))
-			draw_string(font, at, tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, edge)
 
 
 func _save() -> void:

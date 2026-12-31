@@ -35,7 +35,7 @@ static func run(host: Selftest) -> void:
 	escape.pressed = true
 	host._check(not menu.handle_event(escape) and not menu.is_open(), "Escape is the editor's: no menu over it")
 	menu.set(&"_lock_seen", true)
-	menu.call(&"_watch_pointer")
+	menu.watch_pointer()
 	host._check(not menu.is_open(), "a pointer the editor freed is not a lost browser lock")
 	editor.free()
 	menu.free()

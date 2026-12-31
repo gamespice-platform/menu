@@ -1,6 +1,6 @@
 [![Menu - GameSpice addon](https://raw.githubusercontent.com/gamespice-platform/menu/main/docs/banner.png)](https://moddingcommunity.com/a/89-gs-menu)
 
-In-game menus for Godot 4 games, built from data. Press Escape and get a settings menu (General, Video, Audio, Controls, Advanced and any pages your game adds), a help screen, rebindable keys, a Tab scoreboard, a numbered picker, a HUD layout editor, themes, and a connection overlay. Every switch and slider is a view of a [GameSpice Settings](https://github.com/gamespice-platform/settings) value, so there is no Apply button: a change is saved and applied at once. Part of TMC's open source [**GameSpice**](https://gamespice.net) collection (MIT licence).
+In-game menus for Godot 4.7+ games, built from data. Press Escape and get a settings menu (General, Video, Audio, Controls, Advanced and any pages your game adds), a help screen, rebindable keys, a Tab scoreboard, a numbered picker, a HUD layout editor, themes, and a connection overlay. Every switch and slider is a view of a [GameSpice Settings](https://github.com/gamespice-platform/settings) value, so there is no Apply button: a change is saved and applied at once. Part of TMC's open source [**GameSpice**](https://gamespice.net) collection (MIT licence).
 
 > gs-menu is a [GameSpice](https://gamespice.net) addon (MIT, built with Claude Code). `examples/menu_selftest.tscn` is its headless suite. The Escape menu in every game of [Zee's Games](https://zeesgames.com) comes from here, and those games run on live servers.
 
@@ -34,7 +34,7 @@ Rendered from the addon's own demo (`tools/screenshot.sh`).
 
 ## Install / Getting started
 
-You need Godot 4.7. [GameSpice Bootstrap](https://github.com/gamespice-platform/bootstrap) clones every project and links the addons for you. To add it by hand, copy these into your project and enable gs-menu under **Project > Project Settings > Plugins**:
+You need Godot 4.7+. [GameSpice Bootstrap](https://github.com/gamespice-platform/bootstrap) clones every project and links the addons for you. To add it by hand, copy these into your project and enable gs-menu under **Project > Project Settings > Plugins**:
 
 ```bash
 git clone https://github.com/gamespice-platform/menu

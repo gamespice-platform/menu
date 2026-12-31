@@ -1,5 +1,5 @@
 class_name GSMenuNetStat
-extends Control
+extends GSSimMenuNetStatNode
 
 ## `net_stat`: what the connection is doing, drawn over the game in a corner. Levels 0 (off) to 3; [GSMenu] drives it from `net_stat`, `net_stat_height` and `net_stat_position`. Example: docs/examples.md.
 ## Numbers come from [method sample_source], a [GSMeteredPeer] (this node's own multiplayer peer, or [member source]); a browser's WebSocket reports every arrival on channel 0, so those bars are one colour. Rates are drawn as rates, per [member bucket_sec], so the scale means the same at every frame rate.
@@ -129,8 +129,6 @@ var _rtt_scale := 100.0
 ## Wall-clock frame timing; runs only while the panel is shown.
 var frames := GSMenuFrameClock.new()
 
-var _painter: RefCounted = load("res://addons/gs_menu/ui/gs_menu_net_stat_painter.gd").new(self)  # GSMenuNetStatPainter, loaded (not named) so the two parsers do not hold each other
-
 ## `func() -> Object`: the client's GameSpice Net manager, or null. Unset looks one up in
 ## [GSRegistry]; see the class note.
 var net_source: Callable = Callable()
@@ -142,7 +140,10 @@ var _bucket_worst := PackedInt32Array([0, 0, 0, 0])
 ## [usec, perf_counters()] per bucket, to difference over the last second.
 var _net_marks: Array = []
 ## Drawn with when no [member kit] was given: made once, so the painter's colour cache holds.
-var _stock_palette: GSMenuPalette = null
+var _stock_palette := GSMenuPalette.new()
+var _registry := GSRegistry
+var _paint_font: Font
+var _plate: StyleBoxFlat
 ## The catalogue [method follow] reads `ui_theme` against; null when the host passed a kit.
 var _shrink := 0
 var _widen := 1.0
@@ -157,7 +158,7 @@ func _init() -> void:
 	name = "NetStat"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	visible = false
-	frames.on_frame = _on_frame
+	frames.on_frame = stock_frame
 
 
 func _ready() -> void:
@@ -181,11 +182,6 @@ func _sync_clock() -> void:
 		frames.start(get_tree())
 	else:
 		frames.stop()
-
-
-func _on_frame(wall_us: int, physics_us: int, script_us: int, render_us: int, _steps: int) -> void:
-	if wall_us > _bucket_worst[0]:
-		_bucket_worst = PackedInt32Array([wall_us, physics_us, script_us, render_us])
 
 
 ## Adds [param chip], a HUD control, under [param host] and keeps every overlay off it: one
@@ -303,7 +299,7 @@ func sample_source() -> Object:
 ## Redraws in [param p_kit]'s palette.
 func restyle(p_kit: GSMenuKit) -> void:
 	kit = p_kit
-	_painter.forget()
+	_plate = null
 	_relayout()
 
 
@@ -321,56 +317,9 @@ func net_manager() -> Object:
 	return null
 
 
-func _process(_delta: float) -> void:
-	if level == Level.OFF:
-		return
-	# On the wall clock, like the frames: the process delta is smoothed.
-	var now := Time.get_ticks_usec()
-	var period := int(bucket_sec * 1e6)
-	if _bucket_due == 0:
-		_bucket_due = now + period
-	if now >= _bucket_due:
-		# A long hitch closes one bucket, not a burst of empty ones: the frame strip shows
-		# the hitch, and a run of zero-byte bars would read as the connection stalling.
-		_bucket_due = _bucket_due + period if now < _bucket_due + period * 4 else now + period
-		_push(sample_source())
-		queue_redraw()
-
-
-## Closes a bucket: what moved through [param m] since the last one.
+## Closes a bucket from a supplied meter.
 func _push(m: Object) -> void:
-	# The bucket's slowest frame, and where its time went. A frame still running when the
-	# bucket closes is in the next one.
-	var worst := _bucket_worst
-	_bucket_worst = PackedInt32Array([0, 0, 0, 0])
-	var b := {"in": PackedInt64Array(), "out": PackedInt64Array(), "pin": 0, "pout": 0,
-		"frame_ms": float(worst[0]) / 1000.0, "parts": worst, "rtt": -1.0}
-
-	if m != _meter:
-		# A new connection (or the first): its totals are not arrivals since the last bar.
-		_meter = m
-		_rebase(m)
-	elif m != null:
-		var now_in: PackedInt64Array = m.get(&"bytes_in_by_channel")
-		var now_out: PackedInt64Array = m.get(&"bytes_out_by_channel")
-		b["in"] = _diff(now_in, _base_in)
-		b["out"] = _diff(now_out, _base_out)
-		b["pin"] = int(m.get(&"packets_in")) - _base_pin
-		b["pout"] = int(m.get(&"packets_out")) - _base_pout
-		b["rtt"] = float(m.call(&"rtt"))
-		# Over WebSocket the ping is one heartbeat every couple of seconds, held between
-		# them. Marking the buckets where it moved lets the line show where it was measured
-		# instead of drawing a held number as if it were a reading every bucket.
-		var prev := float(_buckets[_buckets.size() - 1].get("rtt", -1.0)) if not _buckets.is_empty() else -1.0
-		b["fresh"] = float(b["rtt"]) >= 0.0 and not is_equal_approx(float(b["rtt"]), prev)
-		_rebase(m)
-
-	_buckets.append(b)
-	while _buckets.size() > _capacity:
-		_buckets.pop_front()
-	if _graph != null:
-		_graph.call(&"push", b["in"], b["out"], Vector2i(int(b["pin"]), int(b["pout"])), worst, b["rtt"], bool(b.get("fresh", false)), _capacity)  # perf-lint: allow dynamic_call gs-sim is optional and reached by name, once a bucket
-	_refigure(m)
+	stock_push(m)
 
 
 ## gs-sim's graphs, or null when the script draws: no library, switched off, or a history it did not see.
@@ -378,146 +327,6 @@ func graph() -> RefCounted:
 	if not native or _graph == null or int(_graph.call(&"size")) != _buckets.size():  # perf-lint: allow dynamic_call gs-sim is optional and reached by name, a few times a bucket
 		return null
 	return _graph
-
-
-func _rebase(m: Object) -> void:
-	if m == null:
-		return
-	_base_in = (m.get(&"bytes_in_by_channel") as PackedInt64Array).duplicate()
-	_base_out = (m.get(&"bytes_out_by_channel") as PackedInt64Array).duplicate()
-	_base_pin = int(m.get(&"packets_in"))
-	_base_pout = int(m.get(&"packets_out"))
-
-
-static func _diff(now: PackedInt64Array, base: PackedInt64Array) -> PackedInt64Array:
-	var out := PackedInt64Array()
-	var _r := out.resize(now.size())
-	for i in now.size():
-		out[i] = maxi(0, now[i] - (base[i] if i < base.size() else 0))
-	return out
-
-
-static func _sum(a: Variant) -> int:
-	var t := 0
-	for v in a:
-		t += int(v)
-	return t
-
-
-## The figures, over the last second of buckets, and the graph's scales.
-func _refigure(m: Object) -> void:
-	var window := mini(_buckets.size(), maxi(1, roundi(1.0 / bucket_sec)))
-	var secs := float(window) * bucket_sec
-	var kernel := graph()
-	var sums: PackedFloat64Array = kernel.call(&"figures", window, bucket_sec) if kernel != null else _figures(window)  # perf-lint: allow dynamic_call gs-sim is optional and reached by name, once a bucket
-
-	var clock := frames.summary(1.0)
-	var f := {
-		"connected": m != null,
-		"fps": float(clock["fps"]),
-		"frame_ms": float(clock["mean_ms"]),
-		"clock": clock,
-		"draw_calls": RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
-		"objects": RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME),
-		"primitives": RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME),
-		"pixels_3d": _pixels_3d(),
-		"in_rate": sums[0] / secs, "out_rate": sums[1] / secs,
-		"in_pps": sums[2] / secs, "out_pps": sums[3] / secs,
-	}
-	_refigure_net(f)
-	if m != null:
-		f["transport"] = str(m.call(&"transport_name"))
-		f["rtt"] = float(m.call(&"rtt"))
-		f["link"] = m.call(&"transport_stats")
-		# ENet's own variance where there is one: it times every acknowledged packet, where
-		# the heartbeat is one sample every two seconds and carries the frame it waited for.
-		f["jitter"] = float((f["link"] as Dictionary).get("rtt_var_ms", m.get(&"rtt_jitter_ms")))
-		f["remote"] = m.get(&"remote")
-		f["largest"] = int(m.get(&"largest_in"))
-	var was_connected := bool(_fig.get("connected", false))
-	_fig = f
-	if was_connected != (m != null):
-		_relayout()
-
-	# The scale is the 90th percentile with headroom, not the peak: one content download is one tall bar and would flatten every other.
-	# Taller bars are clipped and capped brighter ("more than this"). Up at once, down slowly, so the scale does not breathe.
-	_in_scale = _settle(_in_scale, _nice(maxf(sums[4] * 1.6, 1024.0)))
-	_out_scale = _settle(_out_scale, _nice(maxf(sums[5] * 1.6, 512.0)))
-	_rtt_scale = _settle(_rtt_scale, _nice(maxf(sums[6] * 1.2, 50.0)))
-
-
-## Bytes in and out and packets in and out over the last [param window] buckets; over all of them the 90th
-## percentile of the bytes a second in and out, and the highest ping. GSSimStatGraph.figures answers the same.
-func _figures(window: int) -> PackedFloat64Array:
-	var sums := PackedFloat64Array()
-	var _r := sums.resize(7)
-	var ins := PackedFloat32Array()
-	var outs := PackedFloat32Array()
-	var from := _buckets.size() - window
-	for i in _buckets.size():
-		var arrived := _sum(_buckets[i]["in"])
-		var departed := _sum(_buckets[i]["out"])
-		if i >= from:
-			sums[0] += float(arrived)
-			sums[1] += float(departed)
-			sums[2] += float(_buckets[i]["pin"])
-			sums[3] += float(_buckets[i]["pout"])
-		ins.append(float(arrived) / bucket_sec)
-		outs.append(float(departed) / bucket_sec)
-		sums[6] = maxf(sums[6], float(_buckets[i]["rtt"]))
-	sums[4] = _percentile(ins, 0.9)
-	sums[5] = _percentile(outs, 0.9)
-	return sums
-
-
-## The prediction's cost over the last second, from the manager's running totals.
-func _refigure_net(f: Dictionary) -> void:
-	var nm := net_manager() if level >= Level.FULL else null
-	if nm == null:
-		_net_marks.clear()
-		return
-	var now := Time.get_ticks_usec()
-	var counters: Dictionary = nm.call(&"perf_counters")
-	_net_marks.append([now, counters])
-	while _net_marks.size() > 2 and int(_net_marks[1][0]) <= now - 1000000:
-		_net_marks.pop_front()
-	var then: Array = _net_marks[0]
-	var secs := float(now - int(then[0])) / 1e6
-	if secs <= 0.0:
-		return
-	var was: Dictionary = then[1]
-	var per := func(key: StringName) -> float:
-		return float(int(counters.get(key, 0)) - int(was.get(key, 0))) / secs
-	f["net"] = {
-		"snapshots": per.call(&"snapshots"),
-		"snapshot_ms": per.call(&"snapshot_usec") / 1000.0,
-		"reconciles": per.call(&"reconciles"),
-		"reconcile_ms": per.call(&"reconcile_usec") / 1000.0,
-		"replayed": per.call(&"replayed_ticks"),
-		"predict_ms": per.call(&"predict_usec") / 1000.0,
-		"lead": int(counters.get(&"lead_ticks", 0)),
-	}
-
-
-static func _percentile(values: PackedFloat32Array, q: float) -> float:
-	if values.is_empty():
-		return 0.0
-	var sorted := values.duplicate()
-	sorted.sort()
-	return sorted[clampi(int(float(sorted.size() - 1) * q), 0, sorted.size() - 1)]
-
-
-static func _settle(current: float, target: float) -> float:
-	return target if target >= current else lerpf(current, target, 0.04)
-
-
-## The next 1, 2 or 5 times a power of ten.
-static func _nice(v: float) -> float:
-	var p := pow(10.0, floorf(log(maxf(v, 1.0)) / log(10.0)))
-	for k: float in [1.0, 2.0, 5.0, 10.0]:
-		if v <= k * p:
-			return k * p
-	return 10.0 * p
 
 
 func _line_h() -> float:
@@ -539,7 +348,8 @@ func _fit_font() -> void:
 	_widen = 1.0
 	var fs := _font_size()
 	var plain := ThemeDB.fallback_font.get_string_size(WIDTH_SAMPLE, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-	var ratio := _font().get_string_size(WIDTH_SAMPLE, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x / maxf(1.0, plain)
+	_paint_font = _font()
+	var ratio := _paint_font.get_string_size(WIDTH_SAMPLE, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x / maxf(1.0, plain)
 	if ratio > 1.05:
 		_shrink = 1
 		_widen = clampf(ratio * float(fs - 1) / float(fs), 1.0, 1.3)
@@ -624,10 +434,6 @@ func channel_colour(ch: int) -> Color:
 		fallback = fallback.darkened(0.45)
 	return p.color(StringName("net_%d" % ch), fallback)
 
-
-func _draw() -> void:
-	if level != Level.OFF:
-		_painter.paint()
 
 ## Pixels the 3D world is drawn at: the window in device pixels (a high-density browser canvas is drawn at the device's)
 ## times the 3D scale. A frame whose time is in the wait column with few draws is usually this.

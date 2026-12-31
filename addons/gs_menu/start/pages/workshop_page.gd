@@ -1,4 +1,4 @@
-extends Control
+extends GSSimStartWorkshopNode
 ## The in-game Workshop: the community packs this game can load (gs_start_workshop_rule.gd), and nothing
 ## else. The whole list is read once and narrowed here, so the counts always agree with what is shown.
 ## Subscribing asks a signed-out player to sign in. on_shown args: item (a pack id to open).
@@ -508,19 +508,6 @@ func _card(item: Dictionary) -> Control:
 
 
 ## A click anywhere on a card opens it; dragging the list by a card does not.
-func _card_input(event: InputEvent, id: int, card: Control) -> void:
-	var click := event as InputEventMouseButton
-	if click == null or click.button_index != MOUSE_BUTTON_LEFT:
-		return
-	if click.pressed:
-		card.set_meta(&"pressed_at", click.global_position)
-	elif card.has_meta(&"pressed_at"):
-		var from: Vector2 = card.get_meta(&"pressed_at")
-		card.remove_meta(&"pressed_at")
-		if from.distance_to(click.global_position) <= CLICK_SLOP:
-			_open_item(id)
-
-
 func _subscribe_button(id: int) -> Button:
 	var on := _subscribed.has(id)
 	var button := STYLE.button("Unsubscribe" if on else "Subscribe", not on)

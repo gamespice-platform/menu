@@ -280,25 +280,10 @@ func _show_none(title: String, message: String) -> void:
 
 ## The scanning icon: rings, a turning sweep with a fading tail, and a blip.
 class Radar:
-	extends Control
+	extends GSSimStartRadarNode
 
 	const TAIL := 24
 	const SPEED := 3.2
 
 	var tint: Color = Color.WHITE
 	var _angle: float = 0.0
-
-	func _process(delta: float) -> void:
-		_angle = fmod(_angle + delta * SPEED, TAU)
-		queue_redraw()
-
-	func _draw() -> void:
-		var centre := size * 0.5
-		var radius := minf(size.x, size.y) * 0.5 - 2.0
-		for ring: int in 3:
-			draw_arc(centre, radius * (ring + 1) / 3.0, 0.0, TAU, 64, Color(tint, 0.3), 1.5, true)
-		for i: int in TAIL:
-			var a := _angle - i * 0.05
-			draw_line(centre, centre + Vector2.from_angle(a) * radius, Color(tint, 0.8 * (1.0 - float(i) / TAIL)), 2.0, true)
-		var fade := 1.0 - fposmod(_angle - 5.3, TAU) / TAU
-		draw_circle(centre + Vector2.from_angle(5.3) * radius * 0.62, 4.0, Color(tint, fade))

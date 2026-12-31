@@ -613,7 +613,7 @@ class Card:
 			(child as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
-class Spinner extends Control:
+class Spinner extends GSSimStartSpinnerNode:
 	const SIZE := 28.0
 	const TURNS_PER_SEC := 1.0
 
@@ -622,12 +622,3 @@ class Spinner extends Control:
 	func _init() -> void:
 		custom_minimum_size = Vector2(SIZE, SIZE)
 		size_flags_vertical = Control.SIZE_SHRINK_CENTER
-
-	func _process(delta: float) -> void:
-		if not is_visible_in_tree():
-			return
-		_angle = fmod(_angle + delta * TAU * TURNS_PER_SEC, TAU)
-		queue_redraw()
-
-	func _draw() -> void:
-		draw_arc(size / 2.0, SIZE * 0.4, _angle, _angle + TAU * 0.7, 32, get_theme_color(&"font_color", &"Label"), 3.0, true)

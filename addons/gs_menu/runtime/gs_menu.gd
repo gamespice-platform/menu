@@ -433,16 +433,7 @@ func find_row(row_id: StringName) -> GSMenuRow:
 
 
 func open(page_id: StringName = &"") -> void:
-	if screen == null:
-		return
-	_refresh_leave()
-	for o in [help, picker, layout_editor]:
-		if o != null and o.is_open():
-			o.visible = false
-	if scoreboard != null:
-		scoreboard.close()
-	screen.open(page_id)
-	_on_opened()
+	open_menu(page_id)
 
 
 func close() -> void:
@@ -694,41 +685,6 @@ func _overlays() -> Array[Control]:
 		out.push_front(team_screen)
 	out.append_array(_extra)
 	return out
-
-
-func _on_opened() -> void:
-	_opened_msec = Time.get_ticks_msec()
-	_lock_seen = false
-	_capture_at_msec = 0
-	if manage_pointer:
-		# Our own release is not the user's: a lock exit is only noted by _watch_pointer.
-		_was_captured = false
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	_notify()
-
-
-## The last overlay closed: give the pointer back to the view. On the desktop that is
-## immediate; in a browser it works when the close was a click and is refused when it was a
-## key — see the class note.
-func _on_closed() -> void:
-	if any_open():
-		return
-	if manage_pointer and not GSMenuPointerLock.modal(self, &"is_pointer_mode"):
-		var now := Time.get_ticks_msec()
-		var wait := GSMenuPointerLock.wait_msec(GSPlatform.is_web(), maxi(_opened_msec, _lock_lost_msec), now)
-		if wait > 0:
-			_capture_at_msec = now + wait
-		else:
-			_capture_pointer_now()
-	_notify()
-
-
-func _notify() -> void:
-	_refresh_help_hint()
-	var now := any_open()
-	if now != _was_open:
-		_was_open = now
-		overlays_changed.emit(now)
 
 
 func _on_action(id: StringName) -> void:

@@ -1,4 +1,4 @@
-extends Control
+extends GSSimLoadoutScreenNode
 
 ## The offer half of [GSMenuLoadoutScreen] (its base script): what the server offered, the draft, and the
 ## questions asked of them (slots, locks, Random, the budget). No drawing; the screen is in gs_menu_loadout_screen.gd.

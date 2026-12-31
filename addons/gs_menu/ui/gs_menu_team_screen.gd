@@ -1,5 +1,5 @@
 class_name GSMenuTeamScreen
-extends Control
+extends GSSimTeamScreenNode
 
 ## The team menu: one card per team (a row or a grid, whatever the server lists), then Spectate. Free-for-all lists only Play and Spectate.
 ## Keys: 1-9 or click pick, arrows/D-pad move, Enter/Space/A choose, Esc/B or the toggle key closes. Cards are built from the server's data, see [method open].
@@ -192,72 +192,6 @@ func move(by: int) -> void:
 		return
 	focus = posmod(focus + by, entries.size())
 	_rebuild()
-
-
-## One input event while open. True when it was the screen's. Public so a suite drives it.
-func handle_key(event: InputEvent) -> bool:
-	if event is InputEventMouse:
-		return false
-	if not event.is_pressed() or (event.is_echo()):
-		return event is InputEventKey or event is InputEventJoypadButton
-	if toggle_action != &"" and InputMap.has_action(toggle_action) and event.is_action_pressed(toggle_action):
-		close()
-		return true
-	if event is InputEventJoypadButton:
-		match (event as InputEventJoypadButton).button_index:
-			JOY_BUTTON_DPAD_LEFT:
-				move(-1)
-			JOY_BUTTON_DPAD_RIGHT:
-				move(1)
-			JOY_BUTTON_DPAD_UP:
-				move(-columns_for(entries.size()))
-			JOY_BUTTON_DPAD_DOWN:
-				move(columns_for(entries.size()))
-			JOY_BUTTON_A:
-				var _a := pick(focus)
-			JOY_BUTTON_B:
-				close()
-		return true
-	if event is InputEventKey:
-		var key := event as InputEventKey
-		var code := key.physical_keycode if key.physical_keycode != KEY_NONE else key.keycode
-		match code:
-			KEY_ESCAPE:
-				close()
-			KEY_LEFT, KEY_A:
-				move(-1)
-			KEY_RIGHT, KEY_D:
-				move(1)
-			KEY_UP, KEY_W:
-				move(-columns_for(entries.size()))
-			KEY_DOWN, KEY_S:
-				move(columns_for(entries.size()))
-			KEY_ENTER, KEY_KP_ENTER, KEY_SPACE:
-				var _e := pick(focus)
-			_:
-				var digit := -1
-				if code >= KEY_1 and code <= KEY_9:
-					digit = code - KEY_1
-				elif code >= KEY_KP_1 and code <= KEY_KP_9:
-					digit = code - KEY_KP_1
-				if digit >= 0:
-					var _d := pick(digit)
-		return true
-	return true
-
-
-func _process(delta: float) -> void:
-	if not visible or refresh_sec <= 0.0:
-		return
-	_since_refresh += delta
-	if _since_refresh >= refresh_sec:
-		_since_refresh = 0.0
-		refresh_requested.emit()
-
-
-func _input(event: InputEvent) -> void:
-	if visible and is_visible_in_tree() and handle_key(event):
-		get_viewport().set_input_as_handled()
 
 
 func _rebuild() -> void:

@@ -132,7 +132,7 @@ static func _click(board: GSMenuScoreboard, pos: Vector2, button: int) -> void:
 	e.global_position = e.position
 	e.button_index = button
 	e.pressed = true
-	board._cursor._unhandled_input(e)
+	board.get_viewport().push_input(e, true)
 
 
 static func _centre(node: Control) -> Vector2:

@@ -154,6 +154,7 @@ func bold() -> Font:
 	return _bold
 
 
+# hot-script: menu runs when a screen is built or refreshed. Per-tick work here: WRITE IT IN RUST.
 func box(
 	fill: Color, p_radius: int = -1, border: Color = Color(0, 0, 0, 0), border_width: int = 0,
 	pad: Vector4 = Vector4(0, 0, 0, 0)

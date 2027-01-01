@@ -343,6 +343,7 @@ func gutter() -> float:
 
 
 ## A monospace theme's text runs about a fifth wider than the engine's font: a point smaller and a wider panel, so every cell still holds its figure and unit.
+# hot-script: menu runs when a screen is built or refreshed. Per-tick work here: WRITE IT IN RUST.
 func _fit_font() -> void:
 	_shrink = 0
 	_widen = 1.0

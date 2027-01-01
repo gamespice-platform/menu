@@ -84,6 +84,7 @@ var _extra_events: Dictionary = {}
 ## Adds a row. [param scope] is a [enum GSSettingsDef.Scope]. Returns this, to chain.
 ## A second row for the same action or setting replaces the first in place, so a game can
 ## rename a stock row without moving it. Extra rows ([method add_extra]) are never replaced.
+# hot-script: menu runs when a screen is built or refreshed. Per-tick work here: WRITE IT IN RUST.
 func add(
 	action: StringName, setting: StringName, label: String, default_key: String,
 	group: String = "General", scope: int = GSSettingsDef.Scope.DEVICE
@@ -108,6 +109,7 @@ func add(
 ## Adds an EXTRA key for [param action]: a row of its own, stored in [param setting], that adds its event instead of replacing it.
 ## Unlike an action's own row it can be set to [constant NONE]. [param group] empty is the action's group. Returns this.
 ## A row, not a second column: every reader of the table already understands a row.
+# hot-script: menu runs when a screen is built or refreshed. Per-tick work here: WRITE IT IN RUST.
 func add_extra(
 	action: StringName, setting: StringName, label: String, default_key: String,
 	group: String = "", scope: int = GSSettingsDef.Scope.DEVICE
@@ -190,6 +192,7 @@ func remove_wheel_jump() -> bool:
 
 ## The wheel goes through the weapons ("Previous weapon" up, "Next weapon" down) as the action's own rows, and the wheel's jump rows are taken off.
 ## The defaults are [constant WEAPON_PREVIOUS_ACTION] and [constant WEAPON_NEXT_ACTION]; the game still does the cycling from its own input handler.
+# hot-script: menu runs when a screen is built or refreshed. Per-tick work here: WRITE IT IN RUST.
 func add_wheel_weapons(
 	previous_action: StringName = WEAPON_PREVIOUS_ACTION, next_action: StringName = WEAPON_NEXT_ACTION,
 	group: String = "Weapons",

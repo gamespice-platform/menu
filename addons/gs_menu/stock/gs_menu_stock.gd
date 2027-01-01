@@ -74,6 +74,7 @@ const KEYS := {
 ## Declares the stock settings in [param groups] (default [constant DEFAULT_GROUPS]) that [param schema] does not have yet.
 ## [param themes] supplies the `ui_theme` options; null is the stock eight. [param except] is stock keys this game has nothing
 ## to apply to, because a declared setting nothing applies is a switch that does nothing.
+# hot-script: menu runs when a screen is built or refreshed. Per-tick work here: WRITE IT IN RUST.
 static func declare(
 	schema: GSSettingsSchema, groups: Array[StringName] = DEFAULT_GROUPS, themes: GSMenuThemes = null,
 	except: Array[StringName] = []
@@ -293,6 +294,7 @@ static func migrate_theme_default(m: GSSettingsManager, themes: GSMenuThemes = n
 	return moved
 
 
+# hot-script: menu runs when a screen is built or refreshed. Per-tick work here: WRITE IT IN RUST.
 static func manager(
 	schema: GSSettingsSchema, directory: String, app: StringName,
 	shared: StringName = &"tmc_account", store: GSSettingsStore = null

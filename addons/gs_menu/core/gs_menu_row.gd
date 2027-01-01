@@ -95,6 +95,7 @@ static func slider(p_key: StringName, p_title: String, p_description: String = "
 	return _make(Kind.SLIDER, p_key, p_title, p_description)
 
 
+# hot-script: menu runs when a screen is built or refreshed. Per-tick work here: WRITE IT IN RUST.
 static func select(
 	p_key: StringName, p_title: String, p_description: String = "", p_options: Array = []
 ) -> GSMenuRow:
@@ -103,6 +104,7 @@ static func select(
 	return r
 
 
+# hot-script: menu runs when a screen is built or refreshed. Per-tick work here: WRITE IT IN RUST.
 static func live_toggle(
 	p_title: String, p_description: String, p_getter: Callable, p_setter: Callable
 ) -> GSMenuRow:
@@ -112,6 +114,7 @@ static func live_toggle(
 	return r
 
 
+# hot-script: menu runs when a screen is built or refreshed. Per-tick work here: WRITE IT IN RUST.
 static func live_select(
 	p_title: String, p_description: String, p_options: Array, p_getter: Callable, p_setter: Callable
 ) -> GSMenuRow:
@@ -122,6 +125,7 @@ static func live_select(
 	return r
 
 
+# hot-script: menu runs when a screen is built or refreshed. Per-tick work here: WRITE IT IN RUST.
 static func live_slider(
 	p_title: String, p_description: String, low: float, high: float, p_step: float,
 	p_getter: Callable, p_setter: Callable
@@ -135,6 +139,7 @@ static func live_slider(
 	return r
 
 
+# hot-script: menu runs when a screen is built or refreshed. Per-tick work here: WRITE IT IN RUST.
 static func button(
 	p_title: String, p_description: String, p_text: String, p_on_press: Callable
 ) -> GSMenuRow:

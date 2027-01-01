@@ -14,7 +14,7 @@ func _ready() -> void:
 	_log = kind.new()
 	_log.set(&"threshold_ms", LIMIT_MS)
 	_log.set(&"keep", 1)
-	_log.connect(&"frame_measured", _on_frame)
+	_log.connect(&"hitched", _on_stall)
 	_log.call(&"start", get_tree())
 
 
@@ -29,7 +29,5 @@ static func line(rec: Dictionary) -> String:
 		int(rec.get("render", 0.0)), int(rec.get("wait", 0.0)), ", ".join(rec.get("marks", [])), ", ".join(rec.get("added", []))]
 
 
-## Connecting to `frame_measured` makes the record come for every frame, so short ones are skipped here.
-func _on_frame(rec: Dictionary) -> void:
-	if float(rec.get("ms", 0.0)) >= LIMIT_MS:
-		print(line(rec))
+func _on_stall(rec: Dictionary) -> void:
+	print(line(rec))

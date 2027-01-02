@@ -13,6 +13,7 @@ const COMMAND := "loadout"
 ## Where remembered choices live: one file, keyed by game and account.
 const REMEMBER_FILE := "user://gs_menu/loadouts.json"
 const LoadoutSync := preload("gs_menu_loadout_sync.gd")
+const StartApi := preload("../start/gs_start_api.gd")
 # When each choice was made, "game/account" to unix milliseconds, next to the games.
 const STAMPS_KEY := "_stamps"
 
@@ -198,8 +199,8 @@ func request_store(item_id: StringName, url: String = "") -> void:
 		if address == "" and got is String:
 			address = got
 	store_requested.emit(item_id, address)
-	if store_requested.get_connections().is_empty() and address != "":
-		OS.shell_open(address)
+	if store_requested.get_connections().is_empty():
+		StartApi.open_link(menu, address)
 
 
 ## A saved-loadout action from the screen, sent to the server, which answers; the menu then reopens.

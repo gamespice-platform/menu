@@ -37,6 +37,10 @@ static func run(host: Node, screen: GSMenuLoadoutScreen, lo: GSMenuLoadout, link
 		"the button reaches store_requested and the game's store hook with the item's address")
 	lo.store_requested.disconnect(catcher.on_store)
 	lo.store_fn = Callable()
+	var api := GSMenuLoadout.StartApi
+	host._check(api.absolute(lo.menu, "file:///etc/hosts") == "" and api.absolute(lo.menu, "steam://run/1") == ""
+		and api.absolute(lo.menu, "https://example.com/store") == "https://example.com/store",
+		"a store address that is not a web address is not opened")
 	host._check(not screen.pick(0) or str(screen.draft["primary"]) == "rifle", "an owned item still picks")
 	screen.cancel()
 	screen.show_slot(1)
